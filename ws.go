@@ -28,7 +28,7 @@ const (
 	// a few KiB.
 	maxPayload = 1 << 24
 
-	handshakeGUID = "258EAFA5-E914-47DA-C5B7-F4DC8B11C85B"
+	handshakeGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 )
 
 // acceptKey is the Sec-WebSocket-Accept value for a client key.
