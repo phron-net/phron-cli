@@ -45,6 +45,19 @@ With Packer's `ssh` communicator, pass the same option to SSH: `ssh_extra_args =
 
 A tunnel closes after at most 12 hours, when the Server stops or is locked, and when you end the SSH session. At most 20 tunnels are open at a time per API client.
 
+## Go package: `tunnel`
+
+The same tunnel is an importable package, for a tool that wants an SSH connection without an external `ProxyCommand` (the [Packer plugin](https://github.com/phron-net/packer-plugin-phron) uses it):
+
+```go
+import "github.com/phron-net/phron-cli/tunnel"
+
+cfg, _ := tunnel.ConfigFromEnv()        // PHRON_CLIENT_ID, PHRON_CLIENT_SECRET, PHRON_PROJECT_ID, ...
+tok, _ := tunnel.FetchToken(ctx, cfg)
+conn, _ := tunnel.Dial(ctx, cfg.Endpoint, serverID, 22, tok.AccessToken) // a net.Conn
+// ssh.NewClientConn(conn, addr, sshConfig)
+```
+
 ## Install
 
 Download the archive for your platform from the [releases page](https://github.com/phron-net/phron-cli/releases), check it against the `SHA256SUMS` file, and put `phron` on your `PATH`.
