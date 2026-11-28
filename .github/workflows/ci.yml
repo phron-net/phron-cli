@@ -45,3 +45,9 @@ jobs:
           distribution: goreleaser
           version: v2.20.2
           args: release --snapshot --clean --skip=publish
+      - name: the snapshot archives, for a manual check of a build
+        uses: actions/upload-artifact@v7
+        with:
+          name: snapshot-archives
+          path: dist/*.tar.gz
+          retention-days: 3
