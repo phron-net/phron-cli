@@ -3,7 +3,6 @@ package tunnel
 import (
 	"bufio"
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -43,23 +42,19 @@ func Dial(ctx context.Context, endpoint, serverID string, port int, token string
 		return nil, fmt.Errorf("the endpoint %q is not a URL", endpoint)
 	}
 	host := u.Host
-	var conn net.Conn
-	dialer := &net.Dialer{Timeout: 30 * time.Second}
 	switch u.Scheme {
 	case "https":
 		if u.Port() == "" {
 			host = net.JoinHostPort(u.Hostname(), "443")
 		}
-		td := &tls.Dialer{NetDialer: dialer, Config: &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12}}
-		conn, err = td.DialContext(ctx, "tcp", host)
 	case "http":
 		if u.Port() == "" {
 			host = net.JoinHostPort(u.Hostname(), "80")
 		}
-		conn, err = dialer.DialContext(ctx, "tcp", host)
 	default:
 		return nil, fmt.Errorf("the endpoint %q must start with https://", endpoint)
 	}
+	conn, err := dialTransport(ctx, u, host)
 	if err != nil {
 		return nil, fmt.Errorf("could not reach the API: %w", err)
 	}

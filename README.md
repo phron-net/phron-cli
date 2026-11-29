@@ -43,6 +43,8 @@ Configuration, all from the environment (the same names as the [Terraform provid
 
 With Packer's `ssh` communicator, pass the same option to SSH: `ssh_extra_args = ["-o", "ProxyCommand=phron ssh-proxy --server <server id>"]`.
 
+The tunnel and the sign-in follow `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`: through an `http://` proxy (with `user:password@` if it needs one) the WebSocket is reached by an HTTP `CONNECT` to the API host on port 443, and with no proxy for the host it connects directly. A `socks5://` or `https://` proxy URL is refused with an error.
+
 A tunnel closes after at most 12 hours, when the Server stops or is locked, and when you end the SSH session. At most 20 tunnels are open at a time per API client.
 
 ## Go package: `tunnel`
