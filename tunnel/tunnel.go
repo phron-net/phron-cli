@@ -37,6 +37,16 @@ func (e *CloseError) Error() string {
 // carries the bytes of one TCP connection. Closing it ends the tunnel. A Read
 // ends with io.EOF on a normal close and with a *CloseError otherwise.
 func Dial(ctx context.Context, endpoint, serverID string, port int, token string) (net.Conn, error) {
+	return Open(ctx, endpoint, "/servers/"+serverID+"/tunnel", url.Values{"port": {strconv.Itoa(port)}}, token, "a tunnel to a Server")
+}
+
+// Open opens a WebSocket to path of the API at endpoint (a route such as
+// /servers/<id>/console), signed in with the access token, and returns it as a
+// net.Conn: the payload of the server's frames is the next bytes of the
+// stream, and a Write sends binary frames. what names the session in a refusal
+// ("the serial console"). A Read ends with io.EOF on a normal close and with a
+// *CloseError when the API closed with a reason. Closing the Conn ends it.
+func Open(ctx context.Context, endpoint, path string, query url.Values, token, what string) (net.Conn, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("the endpoint %q is not a URL", endpoint)
@@ -65,7 +75,7 @@ func Dial(ctx context.Context, endpoint, serverID string, port int, token string
 	}
 	req := &http.Request{
 		Method: http.MethodGet,
-		URL:    &url.URL{Path: "/servers/" + serverID + "/tunnel", RawQuery: "port=" + strconv.Itoa(port)},
+		URL:    &url.URL{Path: path, RawQuery: query.Encode()},
 		Host:   u.Host,
 		Header: http.Header{
 			"Upgrade":               {"websocket"},
@@ -94,7 +104,7 @@ func Dial(ctx context.Context, endpoint, serverID string, port int, token string
 	if resp.StatusCode != http.StatusSwitchingProtocols {
 		defer conn.Close()
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<12))
-		return nil, refusal(resp.StatusCode, string(body))
+		return nil, refusal(resp.StatusCode, string(body), what)
 	}
 	if resp.Header.Get("Sec-Websocket-Accept") != acceptKey(key) {
 		conn.Close()
@@ -106,22 +116,22 @@ func Dial(ctx context.Context, endpoint, serverID string, port int, token string
 	return c, nil
 }
 
-// refusal words an HTTP answer to the handshake.
-func refusal(status int, body string) error {
+// refusal words an HTTP answer to the handshake; what names the session.
+func refusal(status int, body, what string) error {
 	switch status {
 	case http.StatusUnauthorized:
 		return errors.New("the API refused the sign-in (401); check the client ID, secret and project id")
 	case http.StatusForbidden:
-		return errors.New("the API refused this API client (403); its Role may not open a tunnel to a Server, or the token carries no Organization")
+		return fmt.Errorf("the API refused this API client (403); its Role may not open %s, or the token carries no Organization", what)
 	case http.StatusTooManyRequests:
-		return errors.New("too many tunnels are open (429); close one and try again")
+		return errors.New("too many sessions are open (429); close one and try again")
 	case http.StatusNotFound:
-		return errors.New("the API has no tunnel at this address (404)")
+		return errors.New("the API has no such address (404)")
 	}
 	if len(body) > 200 {
 		body = body[:200]
 	}
-	return fmt.Errorf("the API refused the tunnel (%d): %s", status, body)
+	return fmt.Errorf("the API refused %s (%d): %s", what, status, body)
 }
 
 // Conn is a tunnel as a net.Conn. Read must be called from one goroutine at a
