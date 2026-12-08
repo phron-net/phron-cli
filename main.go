@@ -1,12 +1,16 @@
 // Command phron is the command-line helper for Phron (https://phron.net).
 //
 //	phron ssh-proxy --server <server id> [--port 22]
+//	phron server start|stop|restart|console|vnc|ssh|scp ...
 //
 // ssh-proxy is an SSH ProxyCommand: it opens a WebSocket tunnel to the Server
 // through the Phron API and copies bytes between it and standard input and
 // output, so SSH works from a network with no IPv6 (a typical CI runner):
 //
 //	ssh -o ProxyCommand="phron ssh-proxy --server <server id>" user@<server's address>
+//
+// The server commands power a Server and open its console and screen through
+// the same API, signed in the same way.
 package main
 
 import (
@@ -20,11 +24,17 @@ var version = "dev"
 const usage = `phron: command-line helper for Phron
 
 Usage:
+  phron server start|stop|restart <server> [--force] [--output json]
+  phron server console <server>
+  phron server vnc <server> [--proxy-only] [--port N]
+  phron server ssh [user@]<server> [-- ssh options] [command]
+  phron server scp [scp options] <source> ... <target>   (a Server operand is [user@]<server>:<path>)
   phron ssh-proxy --server <server id> [--port 22]
   phron version
 
-ssh-proxy is an SSH ProxyCommand that reaches a Server through the Phron API,
-for a network that has no IPv6. Credentials come from the environment:
+The server commands act on a Server by its id or its name. "phron server help"
+describes them. ssh-proxy is an SSH ProxyCommand that reaches a Server through
+the Phron API, for a network that has no IPv6. Credentials come from the environment:
 
   PHRON_CLIENT_ID, PHRON_CLIENT_SECRET   the API client (machine user) of your Organization
   PHRON_PROJECT_ID                       the project id shown on the console's API clients page
@@ -44,6 +54,8 @@ func main() {
 	switch os.Args[1] {
 	case "ssh-proxy":
 		os.Exit(runSSHProxy(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	case "server":
+		os.Exit(runServer(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	case "version", "--version":
 		fmt.Println("phron", version)
 	case "help", "--help", "-h":
