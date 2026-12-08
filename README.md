@@ -47,6 +47,38 @@ The tunnel and the sign-in follow `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`: th
 
 A tunnel closes after at most 12 hours, when the Server stops or is locked, and when you end the SSH session. At most 20 tunnels are open at a time per API client.
 
+## `phron server`: power a Server, its console and screen, ssh and scp
+
+The `phron server` commands use the same API client and the same environment variables as `phron ssh-proxy` (the table above). A Server is named by its id or by its name in your Organization.
+
+| Command | What it does |
+| --- | --- |
+| `phron server start <server>` | Powers the Server on. |
+| `phron server stop <server> [--force]` | Asks the guest to shut down. `--force` powers it off at once, as pulling the power does; the guest can lose what it has not written to its disk. |
+| `phron server restart <server> [--force]` | Asks the guest to restart. `--force` is a hard reboot: power off at once, then on. |
+| `phron server console <server>` | Attaches your terminal to the Server's serial console. Press `Ctrl+]` to leave; the terminal is restored when the session ends. |
+| `phron server vnc <server> [--proxy-only] [--port N]` | Relays the Server's screen to a listener on `127.0.0.1` and starts `remote-viewer` or `vncviewer`, whichever is on your `PATH`. `--proxy-only` prints the address (`127.0.0.1:<port>`) for any viewer and runs until Ctrl+C. `--port` picks the listening port; 0, the default, picks a free one. |
+| `phron server ssh [user@]<server> [-- ssh options] [command]` | Runs `ssh` to the Server's address with `phron ssh-proxy` as its ProxyCommand, so no SSH configuration is needed. |
+| `phron server scp [scp options] <source> ... <target>` | Runs `scp` the same way. An operand that names the Server is written `[user@]<server>:<path>`, and its address is filled in. |
+
+```sh
+phron server restart web --force
+phron server ssh root@web -- -L 8080:localhost:80 'systemctl status app'
+phron server scp ./backup.tar.gz root@web:/var/backups/
+phron server vnc web --proxy-only --port 5901
+```
+
+`start`, `stop` and `restart` take `--output json`, which prints the Server as the API describes it. A refusal is printed as the API words it, with exit status 1: a Server whose balance is used up, for example, cannot start.
+
+What to know:
+
+- `stop` has no grace period, because the API has no setting for one. The default is a graceful stop and `--force` is the only other.
+- `restart --force` is two API calls: a stop with force, then a start. If the start is refused, the Server stays powered off and the message says so.
+- `console`, `vnc`, `ssh` and `scp` need the Server running. `ssh` and `scp` reach only port 22.
+- The API client's Role decides what it may do. An Admin or Developer client can open the console and the screen, as it can the SSH tunnel; a Viewer client is refused, and the API says so.
+- The VNC viewer is found by name on your `PATH`. Without one, use `--proxy-only` and connect your viewer to the printed address.
+- The VNC listener accepts connections from any process on the machine while it runs, not only from your viewer. Stop it (close the viewer, or Ctrl+C) when you are done.
+
 ## Go package: `tunnel`
 
 The same tunnel is an importable package, for a tool that wants an SSH connection without an external `ProxyCommand` (the [Packer plugin](https://github.com/phron-net/packer-plugin-phron) uses it):
@@ -57,6 +89,8 @@ import "github.com/phron-net/phron-cli/tunnel"
 cfg, _ := tunnel.ConfigFromEnv()        // PHRON_CLIENT_ID, PHRON_CLIENT_SECRET, PHRON_PROJECT_ID, ...
 tok, _ := tunnel.FetchToken(ctx, cfg)
 conn, _ := tunnel.Dial(ctx, cfg.Endpoint, serverID, 22, tok.AccessToken) // a net.Conn
+// the serial console and the screen are the same kind of WebSocket:
+// tunnel.Open(ctx, cfg.Endpoint, "/servers/"+serverID+"/console", nil, tok.AccessToken, "the serial console")
 // ssh.NewClientConn(conn, addr, sshConfig)
 ```
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `phron server start|stop|restart <server>`: powers a Server through the API, by its id or its name. `stop --force` powers it off at once, and `restart --force` is a hard reboot (a stop with force, then a start). `--output json` prints the Server. A refusal is printed as the API words it, with exit status 1. There is no `--grace-period`: the API has no such setting.
+- `phron server console <server>`: attaches the terminal to the serial console; `Ctrl+]` leaves, and the terminal is restored when the session ends.
+- `phron server vnc <server> [--proxy-only] [--port N]`: relays the screen to a loopback listener and starts `remote-viewer` or `vncviewer` from the `PATH`; `--proxy-only` prints the address for any viewer.
+- `phron server ssh` and `phron server scp`: run the system `ssh` and `scp` with `phron ssh-proxy` as the ProxyCommand and the Server's address filled in; options pass through.
+- `tunnel.Open`: a WebSocket to any session route of the API (the console and the screen use it). `tunnel.Dial` is unchanged in what it does; its refusal messages for 403, 404 and 429 now read differently.
+
 ## 0.1.1
 
 - `phron ssh-proxy` and `tunnel.Dial`: the WebSocket connection honours `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (an `http://` proxy via `CONNECT`, with basic auth from the URL); before, only the sign-in request did.
