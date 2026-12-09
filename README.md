@@ -60,6 +60,7 @@ The `phron server` commands use the same API client and the same environment var
 | `phron server vnc <server> [--proxy-only] [--port N]` | Relays the Server's screen to a listener on `127.0.0.1` and starts `remote-viewer` or `vncviewer`, whichever is on your `PATH`. `--proxy-only` prints the address (`127.0.0.1:<port>`) for any viewer and runs until Ctrl+C. `--port` picks the listening port; 0, the default, picks a free one. |
 | `phron server ssh [user@]<server> [-- ssh options] [command]` | Runs `ssh` to the Server's address with `phron ssh-proxy` as its ProxyCommand, so no SSH configuration is needed. |
 | `phron server scp [scp options] <source> ... <target>` | Runs `scp` the same way. An operand that names the Server is written `[user@]<server>:<path>`, and its address is filled in. |
+| `phron server bmc show\|enable\|rotate\|disable <server> [--output json]` | Manages the Server's virtual BMC, a Redfish endpoint for bare-metal provisioning tools such as Metal3. `enable` turns it on and prints its address, login name and password (shown once); `rotate` issues a new password; `disable` turns it off; `show` prints its state, never a password. |
 
 ```sh
 phron server restart web --force

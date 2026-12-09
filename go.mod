@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	connectrpc.com/connect v1.21.1
-	github.com/phron-net/api v0.53.0
+	github.com/phron-net/api v0.54.0
 	golang.org/x/term v0.48.0
 	google.golang.org/protobuf v1.36.12
 )

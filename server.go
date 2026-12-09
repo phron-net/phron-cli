@@ -23,6 +23,7 @@ Usage:
   phron server vnc <server> [--proxy-only] [--port N]
   phron server ssh [user@]<server> [-- ssh options] [command]
   phron server scp [scp options] [[user@]<server>:]<path> ... [[user@]<server>:]<path>
+  phron server bmc show|enable|rotate|disable <server> [--output json]
 
 <server> is the Server's id or its name, in the Organization of the API client.
 The API client and the endpoint come from the environment (see "phron help").
@@ -51,6 +52,12 @@ the Server's address is filled in. Only port 22 can be reached this way.
 
 The Server must be running for console, vnc, ssh and scp.
 
+bmc manages the Server's virtual BMC, a Redfish endpoint for bare-metal
+provisioning tools (power, one-time boot device, virtual media). enable turns it
+on and prints its address, login name and password; the password is shown once.
+rotate issues a new password (the old one stops working); disable turns it off;
+show prints its state and never a password.
+
 Exit status: 0 on success, 1 on a refusal or an error, 2 on a usage error.
 `
 
@@ -71,6 +78,8 @@ func runServer(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		return runSSH(args[1:], stderr)
 	case "scp":
 		return runSCP(args[1:], stderr)
+	case "bmc":
+		return runBMC(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, serverUsage)
 		return 0

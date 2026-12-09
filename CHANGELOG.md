@@ -6,6 +6,7 @@
 - `phron server console <server>`: attaches the terminal to the serial console; `Ctrl+]` leaves, and the terminal is restored when the session ends.
 - `phron server vnc <server> [--proxy-only] [--port N]`: relays the screen to a loopback listener and starts `remote-viewer` or `vncviewer` from the `PATH`; `--proxy-only` prints the address for any viewer.
 - `phron server ssh` and `phron server scp`: run the system `ssh` and `scp` with `phron ssh-proxy` as the ProxyCommand and the Server's address filled in; options pass through.
+- `phron server bmc show|enable|rotate|disable <server>`: the Server's virtual BMC. `enable` prints the Redfish address, login name and the password the API returns once; `rotate` issues a new password; `disable` turns it off; `show` never prints a password. `--output json` for a script. Requires `github.com/phron-net/api` v0.54.0.
 - `tunnel.Open`: a WebSocket to any session route of the API (the console and the screen use it). `tunnel.Dial` is unchanged in what it does; its refusal messages for 403, 404 and 429 now read differently.
 
 ## 0.1.1
