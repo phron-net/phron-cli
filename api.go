@@ -45,11 +45,14 @@ func signIn(ctx context.Context) (*apiSession, error) {
 	}, nil
 }
 
-// newServerClient is the Connect client of the Server service at endpoint.
+// newServerClient is the Connect client of the Server service at endpoint. It
+// sends Connect JSON: the door denies a protobuf call to a Workspace-scoped
+// procedure ("Send this call as application/json without compression").
 func newServerClient(endpoint, token string) phronv1connect.ServerServiceClient {
 	return phronv1connect.NewServerServiceClient(
 		&http.Client{Timeout: apiTimeout},
 		endpoint,
+		connect.WithProtoJSON(),
 		connect.WithInterceptors(bearer(token)),
 	)
 }
