@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -105,5 +106,64 @@ func TestVNCViewerIsFoundOnThePath(t *testing.T) {
 	}
 	if path != filepath.Join(dir, "remote-viewer") || len(args) != 1 || args[0] != "vnc://127.0.0.1:5901" {
 		t.Fatalf("remote-viewer: %q %q", path, args)
+	}
+}
+
+// A refused first session is an error before anything else happens: the handoff never opens and nothing is handed out.
+func TestFirstScreenRefusalIsAnErrorBeforeAnyConnection(t *testing.T) {
+	calls := 0
+	refused := errors.New("your role does not allow this")
+	_, _, err := firstScreen(func() (net.Conn, error) {
+		calls++
+		return nil, refused
+	})
+	if !errors.Is(err, refused) {
+		t.Fatalf("firstScreen: %v, want the refusal", err)
+	}
+	if calls != 1 {
+		t.Fatalf("open called %d times, want 1", calls)
+	}
+}
+
+// The first local connection takes the session opened before printing; a later one opens its own.
+func TestFirstScreenHandsTheFirstSessionToTheFirstConnection(t *testing.T) {
+	calls := 0
+	open := func() (net.Conn, error) {
+		calls++
+		client, _ := net.Pipe()
+		return client, nil
+	}
+	handoff, release, err := firstScreen(open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if calls != 1 {
+		t.Fatalf("open called %d times before the first connection, want 1", calls)
+	}
+	if _, err := handoff(); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatalf("the first connection opened a session again (%d calls)", calls)
+	}
+	if _, err := handoff(); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("a later connection made %d calls in all, want 2", calls)
+	}
+}
+
+// Releasing a session that no connection took closes it.
+func TestFirstScreenReleaseClosesAnUnusedSession(t *testing.T) {
+	client, server := net.Pipe()
+	_, release, err := firstScreen(func() (net.Conn, error) { return client, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if _, err := server.Write([]byte("x")); err == nil {
+		t.Fatal("the unused session is still open after release")
 	}
 }

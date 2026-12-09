@@ -8,6 +8,7 @@ import (
 	"net"
 	"os/exec"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -41,17 +42,24 @@ func runVNC(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 
+	path := "/servers/" + srv.GetId() + "/vnc"
+	// The first session opens before anything is printed or launched: a refusal (a Viewer client, say) is an error
+	// here, not an address that a viewer then fails to reach.
+	open, release, err := firstScreen(func() (net.Conn, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		return openSession(ctx, s.cfg, path, "the screen")
+	})
+	if err != nil {
+		return fail(stderr, err)
+	}
+	defer release()
+
 	ln, err := listenLoopback(*port)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	addr := ln.Addr().(*net.TCPAddr)
-	path := "/servers/" + srv.GetId() + "/vnc"
-	open := func() (net.Conn, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		return openSession(ctx, s.cfg, path, "the screen")
-	}
 
 	if *proxyOnly {
 		fmt.Fprintln(stdout, addr.String())
@@ -93,6 +101,36 @@ func runVNC(args []string, stdout, stderr io.Writer) int {
 		return ee.ExitCode()
 	}
 	return 0
+}
+
+// firstScreen opens the first screen session that open makes. The session is handed to the first local connection
+// that serveScreen accepts (open is called again for each later one). release closes it if no connection took it.
+func firstScreen(open func() (net.Conn, error)) (func() (net.Conn, error), func(), error) {
+	first, err := open()
+	if err != nil {
+		return nil, nil, err
+	}
+	var mu sync.Mutex
+	pending := first
+	handoff := func() (net.Conn, error) {
+		mu.Lock()
+		c := pending
+		pending = nil
+		mu.Unlock()
+		if c != nil {
+			return c, nil
+		}
+		return open()
+	}
+	release := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if pending != nil {
+			_ = pending.Close()
+			pending = nil
+		}
+	}
+	return handoff, release, nil
 }
 
 // listenLoopback listens on the loopback address only, on port (0 picks a free one).
