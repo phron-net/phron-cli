@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - `phron server start|stop|restart <server>`: powers a Server through the API, by its id or its name. `stop --force` powers it off at once, and `restart --force` is a hard reboot (a stop with force, then a start). `--output json` prints the Server. A refusal is printed as the API words it, with exit status 1. There is no `--grace-period`: the API has no such setting.
 - `phron server console <server>`: attaches the terminal to the serial console; `Ctrl+]` leaves, and the terminal is restored when the session ends.
