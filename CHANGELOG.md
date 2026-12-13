@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Sign-in: the CLI and the `tunnel` package now sign in at `https://api.phron.net/oauth/token` with only the client ID and secret. `PHRON_PROJECT_ID` and `PHRON_SCOPE` (`tunnel.Config.ProjectID` and `Scope`, `tunnel.ScopeFor`) are removed; a configuration that sets them must drop them. `PHRON_TOKEN_URL` still overrides the endpoint.
 
