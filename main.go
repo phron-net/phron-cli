@@ -37,10 +37,8 @@ describes them. ssh-proxy is an SSH ProxyCommand that reaches a Server through
 the Phron API, for a network that has no IPv6. Credentials come from the environment:
 
   PHRON_CLIENT_ID, PHRON_CLIENT_SECRET   the API client (machine user) of your Organization
-  PHRON_PROJECT_ID                       the project id shown on the console's API clients page
-  PHRON_SCOPE                            the complete OAuth scope instead of PHRON_PROJECT_ID
   PHRON_ENDPOINT                         the API base URL (default https://api.phron.net)
-  PHRON_TOKEN_URL                        the OAuth token endpoint (default https://auth.atestum.com/oauth/v2/token)
+  PHRON_TOKEN_URL                        the OAuth token endpoint (default https://api.phron.net/oauth/token)
 
 Example:
   ssh -o ProxyCommand="phron ssh-proxy --server 0193..." root@2a01:4f8::2

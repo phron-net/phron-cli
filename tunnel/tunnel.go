@@ -120,7 +120,7 @@ func Open(ctx context.Context, endpoint, path string, query url.Values, token, w
 func refusal(status int, body, what string) error {
 	switch status {
 	case http.StatusUnauthorized:
-		return errors.New("the API refused the sign-in (401); check the client ID, secret and project id")
+		return errors.New("the API refused the sign-in (401); check the client ID and secret")
 	case http.StatusForbidden:
 		return fmt.Errorf("the API refused this API client (403); its Role may not open %s, or the token carries no Organization", what)
 	case http.StatusTooManyRequests:

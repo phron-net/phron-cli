@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sign-in: the CLI and the `tunnel` package now sign in at `https://api.phron.net/oauth/token` with only the client ID and secret. `PHRON_PROJECT_ID` and `PHRON_SCOPE` (`tunnel.Config.ProjectID` and `Scope`, `tunnel.ScopeFor`) are removed; a configuration that sets them must drop them. `PHRON_TOKEN_URL` still overrides the endpoint.
+
 ## 0.2.0
 
 - `phron server start|stop|restart <server>`: powers a Server through the API, by its id or its name. `stop --force` powers it off at once, and `restart --force` is a hard reboot (a stop with force, then a start). `--output json` prints the Server. A refusal is printed as the API words it, with exit status 1. There is no `--grace-period`: the API has no such setting.

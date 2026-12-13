@@ -135,7 +135,6 @@ func setupAPI(t *testing.T, servers ...*phronv1.Server) *stubServers {
 	t.Cleanup(api.Close)
 	t.Setenv("PHRON_CLIENT_ID", "test-client")
 	t.Setenv("PHRON_CLIENT_SECRET", "test-secret")
-	t.Setenv("PHRON_PROJECT_ID", "123")
 	t.Setenv("PHRON_ENDPOINT", api.URL)
 	t.Setenv("PHRON_TOKEN_URL", api.URL+"/token")
 	return svc

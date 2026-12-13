@@ -75,12 +75,12 @@ func TestDialRefusalIsWorded(t *testing.T) {
 	}
 }
 
-func TestResolvedBuildsTheScope(t *testing.T) {
-	c, err := Config{ClientID: "a", ClientSecret: "b", ProjectID: "123"}.Resolved()
+func TestResolvedFillsTheDefaults(t *testing.T) {
+	c, err := Config{ClientID: "a", ClientSecret: "b"}.Resolved()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Endpoint != DefaultEndpoint || c.TokenURL != DefaultTokenURL || c.Scope != ScopeFor("123") {
+	if c.Endpoint != DefaultEndpoint || c.TokenURL != DefaultTokenURL {
 		t.Fatalf("got %+v", c)
 	}
 	if _, err := (Config{ClientID: "a"}).Resolved(); err == nil {

@@ -9,7 +9,6 @@ A Phron Server has an IPv6 address and no IPv4 address. A typical CI runner has 
 ```sh
 export PHRON_CLIENT_ID=...        # the API client, from the console's API clients page
 export PHRON_CLIENT_SECRET=...
-export PHRON_PROJECT_ID=...       # shown on the same page
 
 ssh -o ProxyCommand="phron ssh-proxy --server <server id>" root@<the Server's address>
 ```
@@ -36,10 +35,8 @@ Configuration, all from the environment (the same names as the [Terraform provid
 |---|---|
 | `PHRON_CLIENT_ID` | required |
 | `PHRON_CLIENT_SECRET` | required |
-| `PHRON_PROJECT_ID` | builds the scope; required unless `PHRON_SCOPE` is set |
-| `PHRON_SCOPE` | built from `PHRON_PROJECT_ID` |
 | `PHRON_ENDPOINT` | `https://api.phron.net` |
-| `PHRON_TOKEN_URL` | `https://auth.atestum.com/oauth/v2/token` |
+| `PHRON_TOKEN_URL` | `https://api.phron.net/oauth/token` |
 
 With Packer's `ssh` communicator, pass the same option to SSH: `ssh_extra_args = ["-o", "ProxyCommand=phron ssh-proxy --server <server id>"]`.
 
@@ -87,7 +84,7 @@ The same tunnel is an importable package, for a tool that wants an SSH connectio
 ```go
 import "github.com/phron-net/phron-cli/tunnel"
 
-cfg, _ := tunnel.ConfigFromEnv()        // PHRON_CLIENT_ID, PHRON_CLIENT_SECRET, PHRON_PROJECT_ID, ...
+cfg, _ := tunnel.ConfigFromEnv()        // PHRON_CLIENT_ID, PHRON_CLIENT_SECRET, ...
 tok, _ := tunnel.FetchToken(ctx, cfg)
 conn, _ := tunnel.Dial(ctx, cfg.Endpoint, serverID, 22, tok.AccessToken) // a net.Conn
 // the serial console and the screen are the same kind of WebSocket:

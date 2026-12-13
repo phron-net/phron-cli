@@ -24,7 +24,7 @@ const (
 	// DefaultEndpoint is the API's base URL.
 	DefaultEndpoint = "https://api.phron.net"
 	// DefaultTokenURL is the OAuth token endpoint.
-	DefaultTokenURL = "https://auth.atestum.com/oauth/v2/token"
+	DefaultTokenURL = "https://api.phron.net/oauth/token"
 )
 
 // Config is how a client signs in to the API: an API client of the caller's
@@ -32,19 +32,10 @@ const (
 type Config struct {
 	ClientID     string
 	ClientSecret string
-	// Scope is the complete OAuth scope; when empty it is built from ProjectID.
-	Scope     string
-	ProjectID string
 	// Endpoint is the API base URL; empty means DefaultEndpoint.
 	Endpoint string
 	// TokenURL is the OAuth token endpoint; empty means DefaultTokenURL.
 	TokenURL string
-}
-
-// ScopeFor is the OAuth scope the API requires for a Phron project: the OpenID
-// scope, the project audience and the resource-owner claim.
-func ScopeFor(projectID string) string {
-	return "openid urn:zitadel:iam:org:project:id:" + projectID + ":aud urn:zitadel:iam:user:resourceowner"
 }
 
 func envOr(name, fallback string) string {
@@ -55,14 +46,11 @@ func envOr(name, fallback string) string {
 }
 
 // ConfigFromEnv reads the configuration from PHRON_CLIENT_ID,
-// PHRON_CLIENT_SECRET, PHRON_PROJECT_ID, PHRON_SCOPE, PHRON_ENDPOINT and
-// PHRON_TOKEN_URL, and checks it.
+// PHRON_CLIENT_SECRET, PHRON_ENDPOINT and PHRON_TOKEN_URL, and checks it.
 func ConfigFromEnv() (Config, error) {
 	c := Config{
 		ClientID:     envOr("PHRON_CLIENT_ID", ""),
 		ClientSecret: envOr("PHRON_CLIENT_SECRET", ""),
-		Scope:        envOr("PHRON_SCOPE", ""),
-		ProjectID:    envOr("PHRON_PROJECT_ID", ""),
 		Endpoint:     envOr("PHRON_ENDPOINT", ""),
 		TokenURL:     envOr("PHRON_TOKEN_URL", ""),
 	}
@@ -84,12 +72,6 @@ func (c Config) Resolved() (Config, error) {
 	if c.ClientSecret == "" {
 		return c, errors.New("set PHRON_CLIENT_SECRET to the API client's client secret")
 	}
-	if c.Scope == "" {
-		if c.ProjectID == "" {
-			return c, errors.New("set PHRON_PROJECT_ID (or PHRON_SCOPE), as shown on the console's API clients page")
-		}
-		c.Scope = ScopeFor(c.ProjectID)
-	}
 	return c, nil
 }
 
@@ -105,7 +87,6 @@ type Token struct {
 func FetchToken(ctx context.Context, c Config) (Token, error) {
 	form := url.Values{
 		"grant_type": {"client_credentials"},
-		"scope":      {c.Scope},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.TokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
@@ -121,7 +102,7 @@ func FetchToken(ctx context.Context, c Config) (Token, error) {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode != http.StatusOK {
-		return Token{}, fmt.Errorf("the sign-in was refused (%s); check the client ID, secret and project id", resp.Status)
+		return Token{}, fmt.Errorf("the sign-in was refused (%s); check the client ID and secret", resp.Status)
 	}
 	var out struct {
 		AccessToken string `json:"access_token"`
