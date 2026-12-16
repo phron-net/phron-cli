@@ -2,7 +2,8 @@
 //
 //	phron ssh-proxy --server <server id> [--port 22]
 //	phron server start|stop|restart|console|vnc|ssh|scp ...
-//	phron workspace list|create|rename|delete ...
+//	phron workspace list|create|rename|delete|suspend|resume|limits ...
+//	phron cost month|workspace ...
 //
 // ssh-proxy is an SSH ProxyCommand: it opens a WebSocket tunnel to the Server
 // through the Phron API and copies bytes between it and standard input and
@@ -30,7 +31,8 @@ Usage:
   phron server vnc <server> [--proxy-only] [--port N]
   phron server ssh [user@]<server> [-- ssh options] [command]
   phron server scp [scp options] <source> ... <target>   (a Server operand is [user@]<server>:<path>)
-  phron workspace list|create|rename|delete ...   (phron workspace help describes them)
+  phron workspace list|create|rename|delete|suspend|resume|limits ...   (phron workspace help describes them)
+  phron cost month YYYY-MM | workspace ID --from DATE --to DATE   (phron cost help describes them)
   phron ssh-proxy --server <server id> [--port 22]
   phron version
 
@@ -58,6 +60,8 @@ func main() {
 		os.Exit(runServer(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	case "workspace":
 		os.Exit(runWorkspace(os.Args[2:], os.Stdout, os.Stderr))
+	case "cost":
+		os.Exit(runCost(os.Args[2:], os.Stdout, os.Stderr))
 	case "version", "--version":
 		fmt.Println("phron", version)
 	case "help", "--help", "-h":

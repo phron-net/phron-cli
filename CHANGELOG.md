@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- New `phron workspace suspend ID` and `phron workspace resume ID`: suspend cuts a Workspace off (its Servers answer nothing on the network, and it takes no new Server, load balancer, File System, Private Network or Object Storage bucket) and resume undoes it. Each prints the Workspace with its `state`, or the API's JSON with `--output json`.
+- New `phron workspace limits ID [--max-servers N] [--max-vcpus N]`: sets the most Servers and the most vCPUs the Workspace may hold, 0 for no limit. A flag left out keeps the Workspace's current limit, since the API sets both at once.
+- New `phron cost month YYYY-MM`: what every Workspace of the Organization cost in one UTC month, read through every page of the list, with the rating instant, whether the month is complete, the totals per currency, one line per Workspace and currency, and the amounts per Service. `--output json` prints the whole month in one message. Invoice once `month_complete` is true.
+- New `phron cost workspace ID --from YYYY-MM-DD --to YYYY-MM-DD`: one Workspace's cost per day and Service over the range, both days included.
+- A refusal is printed as the API words it, with exit status 1 (the Server cap and a suspended Workspace are refused that way).
+- Requires `github.com/phron-net/api` v0.80.0 (`WorkspaceService`, unchanged).
+
 ## 0.4.0
 
 - New `phron workspace list|create|rename|delete`: lists, creates, renames and deletes the Workspaces of the Organization. `list --external-ref REF` shows the Workspaces whose reference is exactly REF; `create NAME --external-ref REF` sets the reference; `rename ID --name N --external-ref R` changes either or both, and `--external-ref ""` clears the reference; `delete ID` removes an empty Workspace. Each prints `id`, `name`, `slug`, `external_ref`, `state` (`active` or `suspended`), `is_default`, `max_servers` and `max_vcpus`, one per line (`list` as a table), and `--output json` prints the API's JSON. A refusal is printed as the API words it, with exit status 1.

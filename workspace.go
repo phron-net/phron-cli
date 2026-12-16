@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	phronv1 "github.com/phron-net/api/gen/zonhoren/phron/v1"
+	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
 )
 
 const workspaceUsage = `phron workspace: list, create, rename and delete the Workspaces of your Organization
@@ -23,6 +24,9 @@ Usage:
   phron workspace create NAME [--external-ref REF] [--output text|json]
   phron workspace rename ID [--name NAME] [--external-ref REF] [--output text|json]
   phron workspace delete ID [--output text|json]
+  phron workspace suspend ID [--output text|json]
+  phron workspace resume ID [--output text|json]
+  phron workspace limits ID [--max-servers N] [--max-vcpus N] [--output text|json]
 
 A Workspace holds the billable resources of the Organization (Servers, Private Networks,
 load balancers, File Systems and Object Storage) and is paid by one billing account.
@@ -34,6 +38,12 @@ example your customer's id in your billing system).
 rename changes the name, the reference, or both. --external-ref "" clears the reference.
 delete removes an empty Workspace. The default Workspace cannot be deleted, and a Workspace
 that still holds a resource cannot either.
+suspend cuts the Workspace off: its Servers answer nothing on the network (their disks and
+addresses are kept), and it takes no new Server, load balancer, File System, Private Network or
+Object Storage bucket. Deleting, shrinking, firewall changes and starting, stopping or rebooting
+a Server still work. resume undoes it. Both answer the Workspace with its state.
+limits sets the most Servers (--max-servers) and the most vCPUs (--max-vcpus) the Workspace may
+hold; 0 is no limit. A flag left out keeps the Workspace's current limit.
 
 --output json prints the API's own JSON for a script; text prints the fields one per line
 (list prints a table). The API client and the endpoint come from the environment (see "phron help").
@@ -55,6 +65,12 @@ func runWorkspace(args []string, stdout, stderr io.Writer) int {
 		return runWorkspaceRename(args[1:], stdout, stderr)
 	case "delete":
 		return runWorkspaceDelete(args[1:], stdout, stderr)
+	case "suspend":
+		return runWorkspaceSuspend(args[1:], true, stdout, stderr)
+	case "resume":
+		return runWorkspaceSuspend(args[1:], false, stdout, stderr)
+	case "limits":
+		return runWorkspaceLimits(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, workspaceUsage)
 		return 0
@@ -207,6 +223,107 @@ func runWorkspaceDelete(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "deleted workspace %s\n", res.Msg.GetWorkspaceId())
 	return 0
+}
+
+// runWorkspaceSuspend suspends the Workspace (suspend true) or resumes it, and prints the Workspace it answers with.
+func runWorkspaceSuspend(args []string, suspend bool, stdout, stderr io.Writer) int {
+	verb := "resume"
+	if suspend {
+		verb = "suspend"
+	}
+	fs := newFlagSet("workspace "+verb, "phron workspace "+verb+" ID [--output text|json]", stderr)
+	output := outputFlag(fs)
+	operands, err := parseOperands(fs, args, 1)
+	if err != nil {
+		return usageFail(stderr, err.Error())
+	}
+	if code, ok := checkOutput(stderr, *output); !ok {
+		return code
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
+	defer cancel()
+	s, err := signIn(ctx)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	var w *phronv1.Workspace
+	if suspend {
+		res, err := s.workspaces.SuspendWorkspace(ctx, connect.NewRequest(&phronv1.SuspendWorkspaceRequest{WorkspaceId: operands[0]}))
+		if err != nil {
+			return fail(stderr, apiError(err))
+		}
+		w = res.Msg.GetWorkspace()
+	} else {
+		res, err := s.workspaces.ResumeWorkspace(ctx, connect.NewRequest(&phronv1.ResumeWorkspaceRequest{WorkspaceId: operands[0]}))
+		if err != nil {
+			return fail(stderr, apiError(err))
+		}
+		w = res.Msg.GetWorkspace()
+	}
+	return printWorkspace(stdout, stderr, *output, w)
+}
+
+// maxLimit is the most a limit can be: the API's uint32 range, as it accepts it.
+const maxLimit = 2147483647
+
+// runWorkspaceLimits sets the Workspace's most Servers and most vCPUs. SetWorkspaceLimits replaces both, so a flag
+// that is left out keeps the value the Workspace has now, read from the list.
+func runWorkspaceLimits(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("workspace limits", "phron workspace limits ID [--max-servers N] [--max-vcpus N] [--output text|json]", stderr)
+	maxServers := fs.Uint("max-servers", 0, "the most Servers the Workspace may hold; 0 for no limit")
+	maxVCPUs := fs.Uint("max-vcpus", 0, "the most vCPUs its Servers may hold together; 0 for no limit")
+	output := outputFlag(fs)
+	operands, err := parseOperands(fs, args, 1)
+	if err != nil {
+		return usageFail(stderr, err.Error())
+	}
+	if code, ok := checkOutput(stderr, *output); !ok {
+		return code
+	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if !given["max-servers"] && !given["max-vcpus"] {
+		return usageFail(stderr, "limits needs --max-servers, --max-vcpus or both")
+	}
+	if *maxServers > maxLimit || *maxVCPUs > maxLimit {
+		return usageFail(stderr, fmt.Sprintf("a limit is 0 (no limit) or at most %d", maxLimit))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
+	defer cancel()
+	s, err := signIn(ctx)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	cur, err := findWorkspaceByID(ctx, s.workspaces, operands[0])
+	if err != nil {
+		return fail(stderr, err)
+	}
+	req := &phronv1.SetWorkspaceLimitsRequest{WorkspaceId: operands[0], MaxServers: cur.GetMaxServers(), MaxVcpus: cur.GetMaxVcpus()}
+	if given["max-servers"] {
+		req.MaxServers = uint32(*maxServers)
+	}
+	if given["max-vcpus"] {
+		req.MaxVcpus = uint32(*maxVCPUs)
+	}
+	res, err := s.workspaces.SetWorkspaceLimits(ctx, connect.NewRequest(req))
+	if err != nil {
+		return fail(stderr, apiError(err))
+	}
+	return printWorkspace(stdout, stderr, *output, res.Msg.GetWorkspace())
+}
+
+// findWorkspaceByID returns the Workspace of the Organization with the id; an unknown id is an error.
+func findWorkspaceByID(ctx context.Context, svc phronv1connect.WorkspaceServiceClient, id string) (*phronv1.Workspace, error) {
+	res, err := svc.ListWorkspaces(ctx, connect.NewRequest(&phronv1.ListWorkspacesRequest{}))
+	if err != nil {
+		return nil, apiError(err)
+	}
+	for _, w := range res.Msg.GetWorkspaces() {
+		if w.GetId() == id {
+			return w, nil
+		}
+	}
+	return nil, fmt.Errorf("no Workspace of your Organization has the id %q", id)
 }
 
 // printWorkspace prints one Workspace: the API's JSON, or its fields one per line, the same fields list prints.

@@ -44,7 +44,7 @@ The tunnel and the sign-in follow `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`: th
 
 A tunnel closes after at most 12 hours, when the Server stops or is locked, and when you end the SSH session. At most 20 tunnels are open at a time per API client.
 
-## `phron workspace`: list, create, rename and delete Workspaces
+## `phron workspace` and `phron cost`: Workspaces, their limits and what they cost
 
 A Workspace holds the billable resources of your Organization and is paid by one billing account. The `phron workspace` commands use the same API client and environment variables as the Server commands.
 
@@ -61,6 +61,23 @@ phron workspace list --external-ref customer-1042
 ```
 
 `create`, `rename` and `list` print `id`, `name`, `slug`, `external_ref`, `state`, `is_default`, `max_servers` and `max_vcpus`; `--output json` prints the Workspace as the API describes it.
+
+The same commands suspend and limit a Workspace, and read what it cost:
+
+| Command | What it does |
+| --- | --- |
+| `phron workspace suspend ID` | Suspends the Workspace: its Servers answer nothing on the network (their disks and addresses are kept), and it takes no new Server, load balancer, File System, Private Network or Object Storage bucket. |
+| `phron workspace resume ID` | Resumes a suspended Workspace. |
+| `phron workspace limits ID [--max-servers N] [--max-vcpus N]` | Sets the most Servers and the most vCPUs the Workspace may hold; 0 is no limit. A flag left out keeps the current limit. |
+| `phron cost month YYYY-MM` | What every Workspace cost in one UTC month, through every page of the list, with the totals and whether the month is complete (`month_complete`). Invoice once it is true. |
+| `phron cost workspace ID --from YYYY-MM-DD --to YYYY-MM-DD` | What one Workspace cost per UTC day and Service, both days included. |
+
+```sh
+phron workspace limits ws-eu --max-servers 10
+phron cost month 2026-11 --output json > november.json
+```
+
+`suspend`, `resume` and `limits` print the Workspace as `create` does; `cost` prints a table, and `--output json` prints the API's JSON.
 
 ## `phron server`: power a Server, its console and screen, ssh and scp
 

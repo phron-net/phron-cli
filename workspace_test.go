@@ -27,6 +27,13 @@ type stubWorkspaces struct {
 	mu         sync.Mutex
 	workspaces []*phronv1.Workspace
 	requests   []proto.Message
+
+	// The cost reads: each month's lines and totals, the day lines of a Workspace range, and pageCap, the most
+	// Workspaces a ListWorkspaceCosts page holds (0 for the requested size).
+	costs    map[string][]*phronv1.WorkspaceMonthCost
+	totals   map[string][]*phronv1.OrganizationCostTotal
+	dayLines []*phronv1.WorkspaceCostLine
+	pageCap  int
 }
 
 func (s *stubWorkspaces) record(req connect.AnyRequest, m proto.Message) error {
