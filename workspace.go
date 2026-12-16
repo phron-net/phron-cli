@@ -17,7 +17,7 @@ import (
 	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
 )
 
-const workspaceUsage = `phron workspace: list, create, rename and delete the Workspaces of your Organization
+const workspaceUsage = `phron workspace: list, create, rename, delete, suspend, resume and limit the Workspaces of your Organization
 
 Usage:
   phron workspace list [--external-ref REF] [--output text|json]
