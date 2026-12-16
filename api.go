@@ -21,9 +21,10 @@ const apiTimeout = 2 * time.Minute
 // apiSession is one command's sign-in to the API: the configuration it came
 // from, an access token and the Server service client that sends the token.
 type apiSession struct {
-	cfg     tunnel.Config
-	token   string
-	servers phronv1connect.ServerServiceClient
+	cfg        tunnel.Config
+	token      string
+	servers    phronv1connect.ServerServiceClient
+	workspaces phronv1connect.WorkspaceServiceClient
 }
 
 // signIn reads the configuration from the environment and signs in as the API
@@ -39,9 +40,10 @@ func signIn(ctx context.Context) (*apiSession, error) {
 		return nil, err
 	}
 	return &apiSession{
-		cfg:     cfg,
-		token:   tok.AccessToken,
-		servers: newServerClient(cfg.Endpoint, tok.AccessToken),
+		cfg:        cfg,
+		token:      tok.AccessToken,
+		servers:    newServerClient(cfg.Endpoint, tok.AccessToken),
+		workspaces: newWorkspaceClient(cfg.Endpoint, tok.AccessToken),
 	}, nil
 }
 
@@ -50,6 +52,17 @@ func signIn(ctx context.Context) (*apiSession, error) {
 // procedure ("Send this call as application/json without compression").
 func newServerClient(endpoint, token string) phronv1connect.ServerServiceClient {
 	return phronv1connect.NewServerServiceClient(
+		&http.Client{Timeout: apiTimeout},
+		endpoint,
+		connect.WithProtoJSON(),
+		connect.WithInterceptors(bearer(token)),
+	)
+}
+
+// newWorkspaceClient is the Connect client of the Workspace service at endpoint, in Connect JSON for the same reason
+// as newServerClient: the door refuses protobuf calls to Workspace procedures.
+func newWorkspaceClient(endpoint, token string) phronv1connect.WorkspaceServiceClient {
+	return phronv1connect.NewWorkspaceServiceClient(
 		&http.Client{Timeout: apiTimeout},
 		endpoint,
 		connect.WithProtoJSON(),

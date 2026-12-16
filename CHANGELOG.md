@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- New `phron workspace list|create|rename|delete`: lists, creates, renames and deletes the Workspaces of the Organization. `list --external-ref REF` shows the Workspaces whose reference is exactly REF; `create NAME --external-ref REF` sets the reference; `rename ID --name N --external-ref R` changes either or both, and `--external-ref ""` clears the reference; `delete ID` removes an empty Workspace. Each prints `id`, `name`, `slug`, `external_ref`, `state` (`active` or `suspended`), `is_default`, `max_servers` and `max_vcpus`, one per line (`list` as a table), and `--output json` prints the API's JSON. A refusal is printed as the API words it, with exit status 1.
+- Requires `github.com/phron-net/api` v0.80.0 (`WorkspaceService`).
 ## 0.3.0
 
 - Sign-in: the CLI and the `tunnel` package now sign in at `https://api.phron.net/oauth/token` with only the client ID and secret. `PHRON_PROJECT_ID` and `PHRON_SCOPE` (`tunnel.Config.ProjectID` and `Scope`, `tunnel.ScopeFor`) are removed; a configuration that sets them must drop them. `PHRON_TOKEN_URL` still overrides the endpoint.

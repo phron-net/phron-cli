@@ -44,6 +44,24 @@ The tunnel and the sign-in follow `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`: th
 
 A tunnel closes after at most 12 hours, when the Server stops or is locked, and when you end the SSH session. At most 20 tunnels are open at a time per API client.
 
+## `phron workspace`: list, create, rename and delete Workspaces
+
+A Workspace holds the billable resources of your Organization and is paid by one billing account. The `phron workspace` commands use the same API client and environment variables as the Server commands.
+
+| Command | What it does |
+| --- | --- |
+| `phron workspace list [--external-ref REF]` | Lists the Workspaces, or only those whose reference is exactly `REF`. |
+| `phron workspace create NAME [--external-ref REF]` | Creates a Workspace, with your own reference for it if you give one. |
+| `phron workspace rename ID [--name NAME] [--external-ref REF]` | Renames it, changes its reference, or both. `--external-ref ""` clears the reference. |
+| `phron workspace delete ID` | Deletes an empty Workspace. The default Workspace cannot be deleted. |
+
+```sh
+phron workspace create entity-a --external-ref customer-1042 --output json
+phron workspace list --external-ref customer-1042
+```
+
+`create`, `rename` and `list` print `id`, `name`, `slug`, `external_ref`, `state`, `is_default`, `max_servers` and `max_vcpus`; `--output json` prints the Workspace as the API describes it.
+
 ## `phron server`: power a Server, its console and screen, ssh and scp
 
 The `phron server` commands use the same API client and the same environment variables as `phron ssh-proxy` (the table above). A Server is named by its id or by its name in your Organization.
