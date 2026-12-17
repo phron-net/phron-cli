@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- The text of `phron ipv4 attach`, `detach` and the README no longer says the guest takes a change at its DHCP renewal: the Server takes an attached address at its next restart. `phron ipv4 reverse-dns` with no name set says that the provider's default name applies (the API reports no name for an address that has none); `--remove` removes the name the same way. No behaviour change.
+- Use this version rather than 0.7.1, whose `attach` text names the DHCP renewal.
+
 ## 0.7.1
 
 - Fix: the reference of `phron ipv4 create` and its README entry no longer print a Location code: the Location is named by its id as the API's `ListServerLocations` returns it. The command is unchanged.

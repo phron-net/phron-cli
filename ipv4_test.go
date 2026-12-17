@@ -22,7 +22,7 @@ func heldAddress() *phronv1.Ipv4Address {
 		WorkspaceId: "ws-default",
 		Location:    "fsn1",
 		Address:     "203.0.113.10",
-		ReverseDns:  "static-203-0-113-10.ipv4.example.net",
+		ReverseDns:  "",
 		State:       phronv1.Ipv4AddressState_IPV4_ADDRESS_STATE_HELD,
 	}
 }
@@ -115,7 +115,6 @@ func (s *stubServers) SetIpv4AddressReverseDns(_ context.Context, req *connect.R
 	s.reverseDNSNames = append(s.reverseDNSNames, req.Msg.GetReverseDns())
 	a.ReverseDns = req.Msg.GetReverseDns()
 	if a.ReverseDns == "" {
-		a.ReverseDns = "static-203-0-113-10.ipv4.example.net"
 	}
 	return connect.NewResponse(&phronv1.SetIpv4AddressReverseDnsResponse{Ipv4Address: a}), nil
 }
@@ -182,12 +181,12 @@ func TestIPv4DeleteRefusalIsPrinted(t *testing.T) {
 	}
 }
 
-// reverse-dns shows the name without one, sets it, and restores the generic name with --remove.
+// reverse-dns shows the name without one, sets it, and removes it with --remove (the default name then applies).
 func TestIPv4ReverseDNS(t *testing.T) {
 	svc := setupAPI(t)
 	svc.ipv4 = []*phronv1.Ipv4Address{heldAddress()}
 	out, code := runIPv4Test("reverse-dns", testAddrID)
-	if code != 0 || !strings.Contains(out, "reverse DNS name static-203-0-113-10.ipv4.example.net") {
+	if code != 0 || !strings.Contains(out, "no reverse DNS name set: the provider's default name applies") {
 		t.Fatalf("show: exit %d, %q", code, out)
 	}
 	out, code = runIPv4Test("reverse-dns", "203.0.113.10", "mail.example.com")
@@ -195,7 +194,7 @@ func TestIPv4ReverseDNS(t *testing.T) {
 		t.Fatalf("set: exit %d, %q", code, out)
 	}
 	out, code = runIPv4Test("reverse-dns", testAddrID, "--remove")
-	if code != 0 || !strings.Contains(out, "static-203-0-113-10.ipv4.example.net") {
+	if code != 0 || !strings.Contains(out, "no reverse DNS name set") {
 		t.Fatalf("remove: exit %d, %q", code, out)
 	}
 	if want := []string{"mail.example.com", ""}; strings.Join(svc.reverseDNSNames, "|") != strings.Join(want, "|") {

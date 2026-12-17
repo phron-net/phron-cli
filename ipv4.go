@@ -33,10 +33,11 @@ create buys an address in LOCATION for the Workspace given by --workspace (the d
 when it is left out). A refusal (no address free in the Location, the Organization's limit on
 addresses, a suspended Workspace) is printed as the API words it, and nothing is bought.
 attach puts the address on a Server of the same Workspace and Location, and detach takes it off
-and keeps it. The guest takes either change at its next DHCP renewal or a restart. The first
-address attached to a Server is its main IPv4.
+and keeps it. The Server takes an attached address at its next restart. The first address
+attached to a Server is its main IPv4.
 reverse-dns shows the address's reverse DNS name (PTR record) without a name, sets it with a name,
-and restores the generic name with --remove. A new name can take a few minutes to show everywhere.
+and removes it with --remove: with no name set, the provider's default name applies. A new name can
+take a few minutes to show everywhere.
 delete deletes the address for good: it cannot be got back, and Phron may give it to another
 customer. An attached address is refused until it is detached.
 
@@ -246,7 +247,7 @@ func runIPv4Detach(args []string, stdout, stderr io.Writer) int {
 func runIPv4ReverseDNS(args []string, stdout, stderr io.Writer) int {
 	const usage = "phron ipv4 reverse-dns ADDRESS [<name> | --remove] [--output text|json]"
 	fs := newFlagSet("ipv4 reverse-dns", usage, stderr)
-	remove := fs.Bool("remove", false, "restore the generic name the provider gives the address")
+	remove := fs.Bool("remove", false, "remove the name: the provider's default name then applies")
 	output := outputFlag(fs)
 	operands, err := collectOperands(fs, args)
 	if err != nil {
@@ -289,7 +290,11 @@ func runIPv4ReverseDNS(args []string, stdout, stderr io.Writer) int {
 	if *output == "json" {
 		return printIPv4(stdout, stderr, *output, a)
 	}
-	fmt.Fprintf(stdout, "%s: reverse DNS name %s\n", a.GetAddress(), a.GetReverseDns())
+	if a.GetReverseDns() == "" {
+		fmt.Fprintf(stdout, "%s: no reverse DNS name set: the provider's default name applies\n", a.GetAddress())
+	} else {
+		fmt.Fprintf(stdout, "%s: reverse DNS name %s\n", a.GetAddress(), a.GetReverseDns())
+	}
 	if name != nil {
 		fmt.Fprintln(stdout, "(a new name can take a few minutes to show everywhere, since resolvers cache answers)")
 	}

@@ -90,7 +90,7 @@ An IPv4 Address is held by a Workspace in one Location and billed for every hour
 | `phron ipv4 get ADDRESS` | Shows one address. |
 | `phron ipv4 attach ADDRESS SERVER` | Attaches the address to a Server of its Workspace and Location. The first one attached is the Server's main IPv4. |
 | `phron ipv4 detach ADDRESS` | Takes the address off its Server and keeps it. |
-| `phron ipv4 reverse-dns ADDRESS [NAME \| --remove]` | Shows, sets or restores the reverse DNS name (PTR record). |
+| `phron ipv4 reverse-dns ADDRESS [NAME \| --remove]` | Shows, sets or removes the reverse DNS name (PTR record). With no name set, the provider's default name applies. |
 | `phron ipv4 delete ADDRESS` | Deletes the address for good. An attached address is refused until it is detached. |
 
 ```sh
@@ -99,7 +99,7 @@ phron ipv4 attach 203.0.113.10 web
 phron ipv4 reverse-dns 203.0.113.10 mail.example.com
 ```
 
-The guest takes an attach or a detach at its next DHCP renewal or a restart.
+The Server takes an attached address at its next restart.
 
 ## `phron server`: power a Server, its console and screen, ssh and scp
 

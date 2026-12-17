@@ -248,7 +248,7 @@ cmd "ipv4" help="Buy, list, attach, detach, name and delete the IPv4 Addresses o
     }
 
     cmd "attach" help="Attach an address to a Server of its Workspace and Location" {
-        long_help "The first address attached to a Server is its main IPv4. The guest takes the change at its next DHCP renewal or a restart."
+        long_help "The first address attached to a Server is its main IPv4. The Server takes an attached address at its next restart."
         arg "<address>" help="The address in dotted form, or its ID"
         arg "<server>" help="The Server's ID or its name"
         flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
@@ -269,7 +269,7 @@ cmd "ipv4" help="Buy, list, attach, detach, name and delete the IPv4 Addresses o
         long_help "A name is dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters and not an IP address. A new name can take a few minutes to show everywhere."
         arg "<address>" help="The address in dotted form, or its ID"
         arg "[name]" help="The name to set, for example mail.example.com; left out, the command shows the name"
-        flag "--remove" help="Restore the generic name the provider gives the address"
+        flag "--remove" help="Remove the name: the provider's default name then applies"
         flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
             choices "text" "json"
         }
