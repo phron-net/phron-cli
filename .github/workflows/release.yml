@@ -27,3 +27,14 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The command reference on phron.net is built from phron.usage.kdl, taken from the latest
+      # release (https://github.com/phron-net/phron-cli/releases/latest/download/phron.usage.kdl),
+      # so a release updates the docs site with no hand step. The file's version is this release's.
+      - name: Attach the usage spec
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sed "s/^version .*/version \"${GITHUB_REF_NAME#v}\"/" phron.usage.kdl > "$RUNNER_TEMP/phron.usage.kdl"
+          grep -q "^version \"${GITHUB_REF_NAME#v}\"" "$RUNNER_TEMP/phron.usage.kdl"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/phron.usage.kdl" --clobber

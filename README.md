@@ -112,6 +112,10 @@ What to know:
 - The VNC viewer is found by name on your `PATH`. Without one, use `--proxy-only` and connect your viewer to the printed address.
 - The VNC listener accepts connections from any process on the machine while it runs, not only from your viewer. Stop it (close the viewer, or Ctrl+C) when you are done.
 
+## Command reference
+
+`phron.usage.kdl` is the command tree in the [usage](https://usage.jdx.dev/spec/) format. The commands are parsed by hand, so it is written with them, and `spec_test.go` fails when a command or flag in the usage text is missing from it. Each release attaches it with its version filled in, and [phron.net](https://phron.net/docs/cli/) builds its command reference from it.
+
 ## Go package: `tunnel`
 
 The same tunnel is an importable package, for a tool that wants an SSH connection without an external `ProxyCommand` (the [Packer plugin](https://github.com/phron-net/packer-plugin-phron) uses it):

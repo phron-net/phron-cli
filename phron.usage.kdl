@@ -1,0 +1,240 @@
+// The command tree of phron, in the usage spec format (https://usage.jdx.dev/spec/).
+// phron.net builds its command reference from this file, which each release attaches
+// with its version filled in. The commands are parsed by hand, so nothing generates it:
+// spec_test.go fails when a command or flag in the usage text is missing here.
+name "phron"
+bin "phron"
+version "dev"
+about "Command-line helper for Phron: power a Server, open its console or screen, reach it with ssh and scp, and manage Workspaces and their cost."
+long_about """
+Every command signs in as an API client of your Organization, with the client ID and secret in
+the environment (PHRON_CLIENT_ID and PHRON_CLIENT_SECRET), and makes the same calls the console
+makes, so a refusal here is the console's refusal.
+
+Exit status: 0 on success, 1 on a refusal or an error, 2 on a usage error.
+"""
+
+cmd "server" help="Power a Server, open its console or screen, or reach it with ssh and scp" {
+    long_help """
+    A Server is named by its ID or by its name in your Organization. The commands act on a Server
+    of the Organization of the API client.
+    """
+
+    cmd "start" help="Power a Server on" {
+        arg "<server>" help="The Server's ID or name"
+        flag "--output <format>" help="text, or json for the Server as the API describes it" default="text" {
+            choices "text" "json"
+        }
+        example "phron server start web" header="Power a Server on"
+    }
+
+    cmd "stop" help="Ask a Server to shut down, or power it off at once" {
+        long_help """
+        Without --force the system is asked to shut down. With --force the Server is powered off at
+        once, as pulling the power does, and the guest can lose what it has not written to its disk.
+        There is no grace period: the API has no setting for one.
+        """
+        arg "<server>" help="The Server's ID or name"
+        flag "--force" help="Power the Server off at once instead of asking the guest to shut down"
+        flag "--output <format>" help="text, or json for the Server as the API describes it" default="text" {
+            choices "text" "json"
+        }
+        example "phron server stop web" header="Shut a Server down"
+    }
+
+    cmd "restart" help="Ask a Server to restart, or restart it hard" {
+        long_help """
+        Without --force the system is asked to restart. With --force the Server is powered off at
+        once and started again, a hard reboot. If the start is refused, the Server stays powered off.
+        """
+        arg "<server>" help="The Server's ID or name"
+        flag "--force" help="Power the Server off at once, then on, instead of asking the guest to restart"
+        flag "--output <format>" help="text, or json for the Server as the API describes it" default="text" {
+            choices "text" "json"
+        }
+        example "phron server restart web --force" header="Hard reboot a Server"
+    }
+
+    cmd "console" help="Attach your terminal to a Server's serial console" {
+        long_help """
+        Press Ctrl+] to leave. The terminal is restored when the session ends. The Server must be running.
+        """
+        arg "<server>" help="The Server's ID or name"
+        example "phron server console web"
+    }
+
+    cmd "vnc" help="Open a Server's screen in a VNC viewer on your computer" {
+        long_help """
+        Relays the Server's screen to a listener on 127.0.0.1 and starts remote-viewer or vncviewer,
+        whichever is on your PATH. The listener accepts connections from any program on your computer
+        while it runs: stop it when you are done. The Server must be running.
+        """
+        arg "<server>" help="The Server's ID or name"
+        flag "--proxy-only" help="Listen and print the address for a VNC viewer of your choice, instead of starting one"
+        flag "--port <port>" help="The loopback port to listen on; 0 picks a free one" default="0"
+        example "phron server vnc web --proxy-only --port 5901"
+    }
+
+    cmd "ssh" help="Run ssh to a Server, with no SSH configuration needed" {
+        long_help """
+        Runs the system's ssh with the Server's address filled in and phron ssh-proxy as the connection's
+        proxy, so it works from a network with no IPv6. Options after -- pass through to ssh. Only port 22
+        can be reached. The Server must be running and its firewall must accept the tunnel's address range.
+        """
+        arg "<target>" help="[user@]<server>: the Server's ID or name, with an optional user name"
+        arg "[command]" help="A command to run on the Server" var=#true
+        example "phron server ssh root@web -- -L 8080:localhost:80 'systemctl status app'" header="Forward a port and run a command"
+    }
+
+    cmd "scp" help="Run scp to a Server the same way" {
+        long_help """
+        Options for scp go in front of the operands. A Server operand is written [user@]<server>:<path>.
+        Only port 22 can be reached. The Server must be running.
+        """
+        arg "<operand>" help="A local path, or [user@]<server>:<path>; at least a source and a target" var=#true var_min=2
+        example "phron server scp ./backup.tar.gz root@web:/var/backups/" header="Copy a file to a Server"
+    }
+
+    cmd "bmc" help="Manage a Server's virtual BMC, a Redfish endpoint for bare-metal provisioning tools" {
+        cmd "show" help="Print the BMC's state, never a password" {
+            arg "<server>" help="The Server's ID or name"
+            flag "--output <format>" help="text, or json for a script" default="text" {
+                choices "text" "json"
+            }
+        }
+        cmd "enable" help="Turn the BMC on and print its address, login name and password" {
+            long_help "The password is shown once."
+            arg "<server>" help="The Server's ID or name"
+            flag "--output <format>" help="text, or json for a script" default="text" {
+                choices "text" "json"
+            }
+        }
+        cmd "rotate" help="Issue a new BMC password; the old one stops working" {
+            arg "<server>" help="The Server's ID or name"
+            flag "--output <format>" help="text, or json for a script" default="text" {
+                choices "text" "json"
+            }
+        }
+        cmd "disable" help="Turn the BMC off" {
+            arg "<server>" help="The Server's ID or name"
+            flag "--output <format>" help="text, or json for a script" default="text" {
+                choices "text" "json"
+            }
+        }
+    }
+}
+
+cmd "workspace" help="List, create, rename, delete, suspend, resume and limit the Workspaces of your Organization" {
+    long_help """
+    A Workspace holds the billable resources of the Organization (Servers, Private Networks, load
+    balancers, File Systems and Object Storage) and is paid by one billing account. ID is a
+    Workspace's ID; phron workspace list shows them.
+    """
+
+    cmd "list" help="Show every Workspace, or those with one reference" {
+        flag "--external-ref <ref>" help="Only the Workspaces whose reference is exactly this"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron workspace list --external-ref cust-1042"
+    }
+
+    cmd "create" help="Create a Workspace" {
+        arg "<name>" help="The Workspace's name, 1 to 63 characters"
+        flag "--external-ref <ref>" help="Your own reference for the Workspace, for example your customer's ID in your billing system"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron workspace create customer-1042 --external-ref cust-1042"
+    }
+
+    cmd "rename" help="Change a Workspace's name, its reference, or both" {
+        arg "<id>" help="The Workspace's ID"
+        flag "--name <name>" help="The new name, 1 to 63 characters"
+        flag "--external-ref <ref>" help="The new reference; an empty string clears it"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "delete" help="Delete an empty Workspace" {
+        long_help "The default Workspace cannot be deleted, and neither can a Workspace that still holds a resource."
+        arg "<id>" help="The Workspace's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "suspend" help="Cut a Workspace off" {
+        long_help """
+        A suspended Workspace's Servers answer nothing on the network (their disks and addresses are
+        kept), and it takes no new Server, load balancer, File System, Private Network or Object
+        Storage bucket. Deleting, shrinking, firewall changes and starting, stopping or rebooting a
+        Server still work.
+        """
+        arg "<id>" help="The Workspace's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "resume" help="Lift a Workspace's suspension" {
+        arg "<id>" help="The Workspace's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "limits" help="Set the most Servers and vCPUs a Workspace may hold" {
+        long_help "0 is no limit. A flag you leave out keeps the Workspace's current limit. At least one flag is required."
+        arg "<id>" help="The Workspace's ID"
+        flag "--max-servers <n>" help="The most Servers the Workspace may hold; 0 for no limit"
+        flag "--max-vcpus <n>" help="The most vCPUs its Servers may hold together; 0 for no limit"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron workspace limits <workspace id> --max-servers 10"
+    }
+}
+
+cmd "cost" help="Read what Workspaces cost" {
+    long_help """
+    Amounts are before tax, as decimals, in the currency of the billing account that paid.
+    """
+
+    cmd "month" help="What every Workspace cost in one UTC calendar month" {
+        long_help """
+        One line per Workspace and currency, deleted Workspaces included, through every page of the
+        list. The totals add up the lines. Invoice once month_complete is true: until then the amounts
+        can still change.
+        """
+        arg "<month>" help="The month, written YYYY-MM"
+        flag "--output <format>" help="text, or json for the API's own JSON, every page in one message" default="text" {
+            choices "text" "json"
+        }
+        example "phron cost month 2026-12 --output json > december.json"
+    }
+
+    cmd "workspace" help="One Workspace's cost per UTC day and Service" {
+        long_help "A line with provisional true is usage not yet final. The range is at most 366 days."
+        arg "<id>" help="The Workspace's ID"
+        flag "--from <date>" help="The first UTC day, written YYYY-MM-DD" required=#true
+        flag "--to <date>" help="The last UTC day, written YYYY-MM-DD, included" required=#true
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron cost workspace <workspace id> --from 2026-12-01 --to 2026-12-16"
+    }
+}
+
+cmd "ssh-proxy" help="An SSH ProxyCommand that reaches a Server through the Phron API" {
+    long_help """
+    Opens a tunnel to the Server through the API and copies bytes between it and standard input and
+    output, so SSH works from a network with no IPv6, such as a CI runner.
+    """
+    flag "--server <id>" help="The Server's ID" required=#true
+    flag "--port <port>" help="The Server's port; the tunnel allows 22" default="22"
+    example "ssh -o ProxyCommand=\"phron ssh-proxy --server <server id>\" root@<server's address>"
+}
+
+cmd "version" help="Print the version of phron"
