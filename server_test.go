@@ -35,6 +35,8 @@ type stubServers struct {
 	refuse  map[string]error
 	// reverseDNSNames are the names SetServerIpv6ReverseDns was called with, in order.
 	reverseDNSNames []string
+	// ipv4 are the IPv4 Addresses the stub holds (ipv4_test.go).
+	ipv4 []*phronv1.Ipv4Address
 }
 
 // enter checks the sign-in, records the call and returns the refusal set for it.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- New `phron ipv4 list|create|get|attach|detach|reverse-dns|delete`: buys, lists, attaches, detaches, names and deletes the IPv4 Addresses of the Organization. `create LOCATION [--workspace ID]` buys one (a refusal buys nothing); `attach ADDRESS SERVER` and `detach ADDRESS` move it in place, and the first address attached is the Server's main IPv4; `reverse-dns ADDRESS [NAME | --remove]` shows, sets or restores its reverse DNS name; `delete ADDRESS` deletes it for good, and an attached address is refused until it is detached. `ADDRESS` is the address in dotted form or its ID; `SERVER` is the Server's id or name. Each prints the address one field per line, or the API's JSON with `--output json`; `list` prints a table. A refusal is printed as the API words it, with exit status 1.
+- Requires `github.com/phron-net/api` v0.87.0 (the IPv4 Address calls).
+- Minimum version for the IPv4 Address commands: this CLI 0.7.0, with `terraform-provider-phron` 0.40.0 for `phron_ipv4_address` in Terraform and OpenTofu.
+
 ## 0.6.0
 
 - New `phron server reverse-dns <server> [<name> | --remove] [--output json]`: shows, sets or removes the reverse DNS name (PTR record) of the Server's IPv6 address, for example `phron server reverse-dns web mail.example.com`. A name is dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters and not an IP address; one trailing dot is ignored, and the API words a refusal. With no name and no `--remove` the command shows the name; an IPv6 address with no name has no PTR record. A new name can take a few minutes to show everywhere, since resolvers cache answers. A locked or failed Server refuses the change.

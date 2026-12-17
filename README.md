@@ -79,6 +79,28 @@ phron cost month 2026-11 --output json > november.json
 
 `suspend`, `resume` and `limits` print the Workspace as `create` does; `cost` prints a table, and `--output json` prints the API's JSON.
 
+## `phron ipv4`: IPv4 Addresses
+
+An IPv4 Address is held by a Workspace in one Location and billed for every hour it is held, attached or not. While it is attached to a Server it is that Server's IPv4 address. `ADDRESS` in the commands below is the address in dotted form or its ID; `phron ipv4 list` shows both.
+
+| Command | What it does |
+|---|---|
+| `phron ipv4 list [--workspace ID]` | Lists the IPv4 Addresses, or those of one Workspace. |
+| `phron ipv4 create LOCATION [--workspace ID]` | Buys an address in a Location (`fsn1`, `hel1`), held by the Workspace given or the default one. A refusal buys nothing. |
+| `phron ipv4 get ADDRESS` | Shows one address. |
+| `phron ipv4 attach ADDRESS SERVER` | Attaches the address to a Server of its Workspace and Location. The first one attached is the Server's main IPv4. |
+| `phron ipv4 detach ADDRESS` | Takes the address off its Server and keeps it. |
+| `phron ipv4 reverse-dns ADDRESS [NAME \| --remove]` | Shows, sets or restores the reverse DNS name (PTR record). |
+| `phron ipv4 delete ADDRESS` | Deletes the address for good. An attached address is refused until it is detached. |
+
+```sh
+phron ipv4 create fsn1 --output json
+phron ipv4 attach 203.0.113.10 web
+phron ipv4 reverse-dns 203.0.113.10 mail.example.com
+```
+
+The guest takes an attach or a detach at its next DHCP renewal or a restart.
+
 ## `phron server`: power a Server, its console and screen, ssh and scp
 
 The `phron server` commands use the same API client and the same environment variables as `phron ssh-proxy` (the table above). A Server is named by its id or by its name in your Organization.

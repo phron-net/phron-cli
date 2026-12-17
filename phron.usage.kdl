@@ -215,6 +215,77 @@ cmd "workspace" help="List, create, rename, delete, suspend, resume and limit th
     }
 }
 
+cmd "ipv4" help="Buy, list, attach, detach, name and delete the IPv4 Addresses of your Organization" {
+    long_help """
+    An IPv4 Address is held by a Workspace in one Location and billed for every hour it is held,
+    attached or not. While it is attached to a Server it is that Server's IPv4 address. ADDRESS is
+    the address in dotted form or its ID; phron ipv4 list shows both.
+    """
+
+    cmd "list" help="Show the IPv4 Addresses, or those of one Workspace" {
+        flag "--workspace <id>" help="Only this Workspace's addresses"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron ipv4 list --workspace <workspace id>"
+    }
+
+    cmd "create" help="Buy an IPv4 Address in a Location" {
+        long_help "The address is held and billed from the moment it is bought. A refusal (no address free in the Location, the Organization's limit, a suspended Workspace) buys nothing."
+        arg "<location>" help="The Location id, for example fsn1 or hel1"
+        flag "--workspace <id>" help="The Workspace that holds the address; the default Workspace when left out"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron ipv4 create fsn1"
+    }
+
+    cmd "get" help="Show one IPv4 Address" {
+        arg "<address>" help="The address in dotted form, or its ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "attach" help="Attach an address to a Server of its Workspace and Location" {
+        long_help "The first address attached to a Server is its main IPv4. The guest takes the change at its next DHCP renewal or a restart."
+        arg "<address>" help="The address in dotted form, or its ID"
+        arg "<server>" help="The Server's ID or its name"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron ipv4 attach 203.0.113.10 web"
+    }
+
+    cmd "detach" help="Take an address off its Server and keep it" {
+        long_help "If it was the main IPv4, the Server's next attached address becomes main. The address stays held and billed."
+        arg "<address>" help="The address in dotted form, or its ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "reverse-dns" help="Show, set or remove the reverse DNS name (PTR record) of an address" {
+        long_help "A name is dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters and not an IP address. A new name can take a few minutes to show everywhere."
+        arg "<address>" help="The address in dotted form, or its ID"
+        arg "[name]" help="The name to set, for example mail.example.com; left out, the command shows the name"
+        flag "--remove" help="Restore the generic name the provider gives the address"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron ipv4 reverse-dns 203.0.113.10 mail.example.com"
+        example "phron ipv4 reverse-dns 203.0.113.10 --remove"
+    }
+
+    cmd "delete" help="Delete an IPv4 Address for good" {
+        long_help "It cannot be got back, and Phron may give it to another customer. An attached address is refused until it is detached."
+        arg "<address>" help="The address in dotted form, or its ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+}
+
 cmd "cost" help="Read what Workspaces cost" {
     long_help """
     Amounts are before tax, as decimals, in the currency of the billing account that paid.
