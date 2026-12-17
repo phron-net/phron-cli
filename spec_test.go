@@ -114,7 +114,17 @@ func TestUsageSpecHasEveryCommand(t *testing.T) {
 	}
 	var extra []string
 	for p := range got {
-		if !want[p] {
+		if want[p] {
+			continue
+		}
+		// A parent command (server, cost, server bmc) has no usage line; its subcommands do.
+		parent := false
+		for w := range want {
+			if strings.HasPrefix(w, p+" ") {
+				parent = true
+			}
+		}
+		if !parent {
 			extra = append(extra, p)
 		}
 	}
