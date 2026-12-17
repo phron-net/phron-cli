@@ -93,6 +93,7 @@ The `phron server` commands use the same API client and the same environment var
 | `phron server ssh [user@]<server> [-- ssh options] [command]` | Runs `ssh` to the Server's address with `phron ssh-proxy` as its ProxyCommand, so no SSH configuration is needed. |
 | `phron server scp [scp options] <source> ... <target>` | Runs `scp` the same way. An operand that names the Server is written `[user@]<server>:<path>`, and its address is filled in. |
 | `phron server bmc show\|enable\|rotate\|disable <server> [--output json]` | Manages the Server's virtual BMC, a Redfish endpoint for bare-metal provisioning tools such as Metal3. `enable` turns it on and prints its address, login name and password (shown once); `rotate` issues a new password; `disable` turns it off; `show` prints its state, never a password. |
+| `phron server reverse-dns <server> [<name> \| --remove] [--output json]` | Shows, sets or removes the reverse DNS name (PTR record) of the Server's IPv6 address, for example `mail.example.com`: dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters, not an IP address; one trailing dot is ignored. With no name and no `--remove` it shows the name. An IPv6 address with no name has no PTR record. A new name can take a few minutes to show everywhere, since resolvers cache answers. |
 
 ```sh
 phron server restart web --force

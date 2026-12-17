@@ -13,7 +13,7 @@ import (
 	phronv1 "github.com/phron-net/api/gen/zonhoren/phron/v1"
 )
 
-const serverUsage = `phron server: power a Server, open its console or screen, or reach it with ssh and scp
+const serverUsage = `phron server: power a Server, open its console or screen, reach it with ssh and scp, or name its IPv6 address
 
 Usage:
   phron server start <server> [--output json]
@@ -24,6 +24,7 @@ Usage:
   phron server ssh [user@]<server> [-- ssh options] [command]
   phron server scp [scp options] [[user@]<server>:]<path> ... [[user@]<server>:]<path>
   phron server bmc show|enable|rotate|disable <server> [--output json]
+  phron server reverse-dns <server> [<name> | --remove] [--output json]
 
 <server> is the Server's id or its name, in the Organization of the API client.
 The API client and the endpoint come from the environment (see "phron help").
@@ -58,6 +59,15 @@ on and prints its address, login name and password; the password is shown once.
 rotate issues a new password (the old one stops working); disable turns it off;
 show prints its state and never a password.
 
+reverse-dns shows, sets or removes the reverse DNS name (PTR record) of the
+Server's IPv6 address. With no name and no --remove it shows the name. <name> is
+a host name such as mail.example.com: dot-separated labels of 1 to 63 ASCII
+letters, digits and hyphens, at most 253 characters, not an IP address; one
+trailing dot is ignored. --remove (or an empty name) removes the name, and an
+IPv6 address with no name has no PTR record. A new name can take a few minutes to
+show everywhere, since resolvers cache answers. A locked or failed Server refuses
+the change.
+
 Exit status: 0 on success, 1 on a refusal or an error, 2 on a usage error.
 `
 
@@ -80,6 +90,8 @@ func runServer(args []string, stdin *os.File, stdout, stderr io.Writer) int {
 		return runSCP(args[1:], stderr)
 	case "bmc":
 		return runBMC(args[1:], stdout, stderr)
+	case "reverse-dns":
+		return runReverseDNS(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, serverUsage)
 		return 0
@@ -103,6 +115,18 @@ func newFlagSet(name, usage string, stderr io.Writer) *flag.FlagSet {
 // operand may come before or after a flag (phron server stop <server> --force).
 // It fails unless there are exactly want operands.
 func parseOperands(fs *flag.FlagSet, args []string, want int) ([]string, error) {
+	operands, err := collectOperands(fs, args)
+	if err != nil {
+		return nil, err
+	}
+	if len(operands) != want {
+		return nil, fmt.Errorf("want %d operand, got %d", want, len(operands))
+	}
+	return operands, nil
+}
+
+// collectOperands parses the flags of fs from args and returns every operand, wherever it stands among the flags.
+func collectOperands(fs *flag.FlagSet, args []string) ([]string, error) {
 	var operands []string
 	for {
 		if err := fs.Parse(args); err != nil {
@@ -110,15 +134,11 @@ func parseOperands(fs *flag.FlagSet, args []string, want int) ([]string, error) 
 		}
 		args = fs.Args()
 		if len(args) == 0 {
-			break
+			return operands, nil
 		}
 		operands = append(operands, args[0])
 		args = args[1:]
 	}
-	if len(operands) != want {
-		return nil, fmt.Errorf("want %d operand, got %d", want, len(operands))
-	}
-	return operands, nil
 }
 
 // usageFail prints a usage error and returns the usage exit status.

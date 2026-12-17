@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- New `phron server reverse-dns <server> [<name> | --remove] [--output json]`: shows, sets or removes the reverse DNS name (PTR record) of the Server's IPv6 address, for example `phron server reverse-dns web mail.example.com`. A name is dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters and not an IP address; one trailing dot is ignored, and the API words a refusal. With no name and no `--remove` the command shows the name; an IPv6 address with no name has no PTR record. A new name can take a few minutes to show everywhere, since resolvers cache answers. A locked or failed Server refuses the change.
+- Requires `github.com/phron-net/api` v0.85.0 (`SetServerIpv6ReverseDns`).
+- Minimum version for the reverse DNS name: this CLI 0.6.0, with `terraform-provider-phron` 0.39.0 for `ipv6_reverse_dns` in Terraform and OpenTofu.
+
 ## 0.5.0
 
 - New `phron workspace suspend ID` and `phron workspace resume ID`: suspend cuts a Workspace off (its Servers answer nothing on the network, and it takes no new Server, load balancer, File System, Private Network or Object Storage bucket) and resume undoes it. Each prints the Workspace with its `state`, or the API's JSON with `--output json`.

@@ -5,7 +5,7 @@
 name "phron"
 bin "phron"
 version "dev"
-about "Command-line helper for Phron: power a Server, open its console or screen, reach it with ssh and scp, and manage Workspaces and their cost."
+about "Command-line helper for Phron: power a Server, open its console or screen, reach it with ssh and scp, name its IPv6 address, and manage Workspaces and their cost."
 long_about """
 Every command signs in as an API client of your Organization, with the client ID and secret in
 the environment (PHRON_CLIENT_ID and PHRON_CLIENT_SECRET), and makes the same calls the console
@@ -121,6 +121,24 @@ cmd "server" help="Power a Server, open its console or screen, or reach it with 
                 choices "text" "json"
             }
         }
+    }
+
+    cmd "reverse-dns" help="Show, set or remove the reverse DNS name of a Server's IPv6 address" {
+        long_help """
+        The name is the PTR record of the Server's IPv6 address: a host name such as mail.example.com,
+        dot-separated labels of 1 to 63 ASCII letters, digits and hyphens, at most 253 characters, not an
+        IP address; one trailing dot is ignored. With no name and no --remove the name is shown. An IPv6
+        address with no name has no PTR record. A new name can take a few minutes to show everywhere,
+        since resolvers cache answers. A locked or failed Server refuses the change.
+        """
+        arg "<server>" help="The Server's ID or name"
+        arg "[name]" help="The host name to set; leave it out to show the current name"
+        flag "--remove" help="Remove the name"
+        flag "--output <format>" help="text, or json for a script" default="text" {
+            choices "text" "json"
+        }
+        example "phron server reverse-dns web mail.example.com" header="Set the name"
+        example "phron server reverse-dns web --remove" header="Remove the name"
     }
 }
 

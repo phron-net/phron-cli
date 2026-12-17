@@ -33,6 +33,8 @@ type stubServers struct {
 	servers []*phronv1.Server
 	calls   []string
 	refuse  map[string]error
+	// reverseDNSNames are the names SetServerIpv6ReverseDns was called with, in order.
+	reverseDNSNames []string
 }
 
 // enter checks the sign-in, records the call and returns the refusal set for it.
