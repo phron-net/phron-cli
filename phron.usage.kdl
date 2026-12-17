@@ -232,12 +232,12 @@ cmd "ipv4" help="Buy, list, attach, detach, name and delete the IPv4 Addresses o
 
     cmd "create" help="Buy an IPv4 Address in a Location" {
         long_help "The address is held and billed from the moment it is bought. A refusal (no address free in the Location, the Organization's limit, a suspended Workspace) buys nothing."
-        arg "<location>" help="The Location id, for example fsn1 or hel1"
+        arg "<location>" help="The Location's id, as ListServerLocations of the API returns it"
         flag "--workspace <id>" help="The Workspace that holds the address; the default Workspace when left out"
         flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
             choices "text" "json"
         }
-        example "phron ipv4 create fsn1"
+        example "phron ipv4 create <location id>"
     }
 
     cmd "get" help="Show one IPv4 Address" {

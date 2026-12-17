@@ -27,7 +27,7 @@ Usage:
 An IPv4 Address is held by a Workspace in one Location and billed for every hour it is held,
 attached or not. While it is attached to a Server it is that Server's IPv4 address.
 ADDRESS is the address in dotted form (203.0.113.10) or its ID; "phron ipv4 list" shows both.
-LOCATION is a Location id such as fsn1 or hel1. SERVER is the Server's id or its name.
+LOCATION is the Location's id, as ListServerLocations of the API returns it. SERVER is the Server's id or its name.
 
 create buys an address in LOCATION for the Workspace given by --workspace (the default Workspace
 when it is left out). A refusal (no address free in the Location, the Organization's limit on

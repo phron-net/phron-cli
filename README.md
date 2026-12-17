@@ -86,7 +86,7 @@ An IPv4 Address is held by a Workspace in one Location and billed for every hour
 | Command | What it does |
 |---|---|
 | `phron ipv4 list [--workspace ID]` | Lists the IPv4 Addresses, or those of one Workspace. |
-| `phron ipv4 create LOCATION [--workspace ID]` | Buys an address in a Location (`fsn1`, `hel1`), held by the Workspace given or the default one. A refusal buys nothing. |
+| `phron ipv4 create LOCATION [--workspace ID]` | Buys an address in a Location, by its id (as the API's `ListServerLocations` returns it), held by the Workspace given or the default one. A refusal buys nothing. |
 | `phron ipv4 get ADDRESS` | Shows one address. |
 | `phron ipv4 attach ADDRESS SERVER` | Attaches the address to a Server of its Workspace and Location. The first one attached is the Server's main IPv4. |
 | `phron ipv4 detach ADDRESS` | Takes the address off its Server and keeps it. |
@@ -94,7 +94,7 @@ An IPv4 Address is held by a Workspace in one Location and billed for every hour
 | `phron ipv4 delete ADDRESS` | Deletes the address for good. An attached address is refused until it is detached. |
 
 ```sh
-phron ipv4 create fsn1 --output json
+phron ipv4 create <location id> --output json
 phron ipv4 attach 203.0.113.10 web
 phron ipv4 reverse-dns 203.0.113.10 mail.example.com
 ```

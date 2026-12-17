@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Fix: the reference of `phron ipv4 create` and its README entry no longer print a Location code: the Location is named by its id as the API's `ListServerLocations` returns it. The command is unchanged.
+
 ## 0.7.0
 
 - New `phron ipv4 list|create|get|attach|detach|reverse-dns|delete`: buys, lists, attaches, detaches, names and deletes the IPv4 Addresses of the Organization. `create LOCATION [--workspace ID]` buys one (a refusal buys nothing); `attach ADDRESS SERVER` and `detach ADDRESS` move it in place, and the first address attached is the Server's main IPv4; `reverse-dns ADDRESS [NAME | --remove]` shows, sets or restores its reverse DNS name; `delete ADDRESS` deletes it for good, and an attached address is refused until it is detached. `ADDRESS` is the address in dotted form or its ID; `SERVER` is the Server's id or name. Each prints the address one field per line, or the API's JSON with `--output json`; `list` prints a table. A refusal is printed as the API words it, with exit status 1.
