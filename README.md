@@ -10,7 +10,7 @@ A Phron Server has an IPv6 address and no IPv4 address. A typical CI runner has 
 export PHRON_CLIENT_ID=...        # the API client, from the console's API clients page
 export PHRON_CLIENT_SECRET=...
 
-ssh -o ProxyCommand="phron ssh-proxy --server <server id>" root@<the Server's address>
+ssh -o ProxyCommand="phron ssh-proxy --server <server id>" <login user>@<the Server's address>
 ```
 
 or in `~/.ssh/config`:
@@ -18,7 +18,7 @@ or in `~/.ssh/config`:
 ```
 Host my-server
   HostName 2a01:4f8:xxxx:xxxx::2
-  User root
+  User <login user>
   ProxyCommand phron ssh-proxy --server <server id>
 ```
 
@@ -119,8 +119,8 @@ The `phron server` commands use the same API client and the same environment var
 
 ```sh
 phron server restart web --force
-phron server ssh root@web -- -L 8080:localhost:80 'systemctl status app'
-phron server scp ./backup.tar.gz root@web:/var/backups/
+phron server ssh debian@web -- -L 8080:localhost:80 'systemctl status app'
+phron server scp ./backup.tar.gz debian@web:/var/backups/
 phron server vnc web --proxy-only --port 5901
 ```
 

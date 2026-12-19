@@ -47,7 +47,7 @@ the Phron API, for a network that has no IPv6. Credentials come from the environ
   PHRON_TOKEN_URL                        the OAuth token endpoint (default https://api.phron.net/oauth/token)
 
 Example:
-  ssh -o ProxyCommand="phron ssh-proxy --server 0193..." root@2a01:4f8::2
+  ssh -o ProxyCommand="phron ssh-proxy --server 0193..." debian@2a01:4f8::2
 `
 
 func main() {
