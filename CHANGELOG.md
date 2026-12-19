@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- The examples of `phron server ssh`, `phron server scp` and `phron ssh-proxy` (README, `--help` and the command reference) log in as the system's login user (`debian` in the examples; `ubuntu` on Ubuntu, `almalinux` on AlmaLinux) instead of `root`. Phron's systems install your SSH keys for that user and refuse `root`. The commands are unchanged.
+
 ## 0.7.2
 
 - The text of `phron ipv4 attach`, `detach` and the README no longer says the guest takes a change at its DHCP renewal: the Server takes an attached address at its next restart. `phron ipv4 reverse-dns` with no name set says that the provider's default name applies (the API reports no name for an address that has none); `--remove` removes the name the same way. No behaviour change.

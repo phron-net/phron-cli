@@ -83,7 +83,7 @@ cmd "server" help="Power a Server, open its console or screen, or reach it with 
         """
         arg "<target>" help="[user@]<server>: the Server's ID or name, with an optional user name"
         arg "[command]" help="A command to run on the Server" var=#true
-        example "phron server ssh root@web -- -L 8080:localhost:80 'systemctl status app'" header="Forward a port and run a command"
+        example "phron server ssh debian@web -- -L 8080:localhost:80 'systemctl status app'" header="Forward a port and run a command"
     }
 
     cmd "scp" help="Run scp to a Server the same way" {
@@ -92,7 +92,7 @@ cmd "server" help="Power a Server, open its console or screen, or reach it with 
         Only port 22 can be reached. The Server must be running.
         """
         arg "<operand>" help="A local path, or [user@]<server>:<path>; at least a source and a target" var=#true var_min=2
-        example "phron server scp ./backup.tar.gz root@web:/var/backups/" header="Copy a file to a Server"
+        example "phron server scp ./backup.tar.gz debian@web:/var/backups/" header="Copy a file to a Server"
     }
 
     cmd "bmc" help="Manage a Server's virtual BMC, a Redfish endpoint for bare-metal provisioning tools" {
@@ -323,7 +323,7 @@ cmd "ssh-proxy" help="An SSH ProxyCommand that reaches a Server through the Phro
     """
     flag "--server <id>" help="The Server's ID" required=#true
     flag "--port <port>" help="The Server's port; the tunnel allows 22" default="22"
-    example "ssh -o ProxyCommand=\"phron ssh-proxy --server <server id>\" root@<server's address>"
+    example "ssh -o ProxyCommand=\"phron ssh-proxy --server <server id>\" <login user>@<server's address>"
 }
 
 cmd "version" help="Print the version of phron"
