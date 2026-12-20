@@ -4,7 +4,7 @@ Command-line helper for [Phron](https://phron.net).
 
 ## `phron ssh-proxy`: SSH to a Server from a network with no IPv6
 
-A Phron Server has an IPv6 address and no IPv4 address. A typical CI runner has IPv4 only, so SSH to the Server cannot connect. `phron ssh-proxy` is an SSH `ProxyCommand` that carries the connection through the Phron API (`https://api.phron.net`, which has IPv4 and IPv6): it opens a WebSocket tunnel to the Server's SSH port, signed in as one of your Organization's API clients, and copies bytes between the tunnel and SSH.
+A Phron Server has an IPv6 address, and an IPv4 address only if you added one. A typical CI runner has IPv4 only, so SSH to a Server without an IPv4 address cannot connect. `phron ssh-proxy` is an SSH `ProxyCommand` that carries the connection through the Phron API (`https://api.phron.net`, which has IPv4 and IPv6): it opens a WebSocket tunnel to the Server's SSH port, signed in as one of your Organization's API clients, and copies bytes between the tunnel and SSH.
 
 ```sh
 export PHRON_CLIENT_ID=...        # the API client, from the console's API clients page
