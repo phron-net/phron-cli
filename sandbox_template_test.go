@@ -22,7 +22,6 @@ func fixtureTemplate() *phronv1.SandboxTemplate {
 		Visibility:       phronv1.SandboxTemplateVisibility_SANDBOX_TEMPLATE_VISIBILITY_WORKSPACE,
 		WorkspaceId:      "ws-1",
 		Class:            phronv1.SandboxClass_SANDBOX_CLASS_CODE,
-		DefaultTier:      phronv1.SandboxTier_SANDBOX_TIER_STANDARD,
 		DefaultSize:      &phronv1.SandboxSize{Vcpus: 2, MemoryGib: 4},
 		PublishedVersion: 1,
 	}
@@ -128,7 +127,7 @@ func TestTemplateCreateSendsTheSettingsAndTheCredentials(t *testing.T) {
 	got := svc.last(t).(*phronv1.CreateSandboxTemplateRequest)
 	s := got.GetSettings()
 	if s.GetName() != "agent-base" || s.GetClass() != phronv1.SandboxClass_SANDBOX_CLASS_CODE ||
-		s.GetDefaultTier() != phronv1.SandboxTier_SANDBOX_TIER_STANDARD || s.GetDefaultSize().GetVcpus() != 2 ||
+		s.GetDefaultSize().GetVcpus() != 2 ||
 		s.GetDefaultSize().GetMemoryGib() != 4 || s.DefaultIdleTimeoutSeconds != nil {
 		t.Fatalf("create settings = %v", s)
 	}
@@ -153,14 +152,14 @@ func TestTemplateBuildReadsTheDockerfileAndTheSizeFlags(t *testing.T) {
 	}
 
 	code, out, errOut := runSB("template", "build", "agent-built", "--dockerfile", df, "--vcpus", "1", "--memory-gib", "2",
-		"--class", "computer", "--tier", "dedicated", "--idle-timeout", "900")
+		"--class", "computer", "--idle-timeout", "900")
 	if code != 0 {
 		t.Fatalf("build exit %d: %s", code, errOut)
 	}
 	got := svc.last(t).(*phronv1.BuildSandboxTemplateRequest)
 	s := got.GetSettings()
 	if got.GetDockerfile().GetDockerfile() != "FROM debian:13\nRUN true\n" || s.GetClass() != phronv1.SandboxClass_SANDBOX_CLASS_COMPUTER ||
-		s.GetDefaultTier() != phronv1.SandboxTier_SANDBOX_TIER_DEDICATED || s.GetDefaultIdleTimeoutSeconds() != 900 {
+		s.GetDefaultIdleTimeoutSeconds() != 900 {
 		t.Fatalf("build request = %v", got)
 	}
 	if !strings.Contains(out, "build_id: build-1") {
@@ -184,10 +183,9 @@ func TestTemplateRefusalsReachNoAPI(t *testing.T) {
 	userOnly := []string{"template", "create", "x", "--image", "img:1", "--vcpus", "1", "--memory-gib", "1", "--registry-user", "robot"}
 
 	usage := [][]string{
-		{"template", "create", "x", "--vcpus", "1", "--memory-gib", "1"},                                          // no --image
-		{"template", "create", "x", "--image", "img:1", "--memory-gib", "1"},                                      // no --vcpus
-		{"template", "create", "x", "--image", "img:1", "--vcpus", "1", "--memory-gib", "1", "--class", "vm"},     // bad class
-		{"template", "create", "x", "--image", "img:1", "--vcpus", "1", "--memory-gib", "1", "--tier", "premium"}, // bad tier
+		{"template", "create", "x", "--vcpus", "1", "--memory-gib", "1"},                                      // no --image
+		{"template", "create", "x", "--image", "img:1", "--memory-gib", "1"},                                  // no --vcpus
+		{"template", "create", "x", "--image", "img:1", "--vcpus", "1", "--memory-gib", "1", "--class", "vm"}, // bad class
 		userOnly, // --registry-user without its password file
 		{"template", "build", "x", "--dockerfile", big, "--vcpus", "1", "--memory-gib", "1"},                          // over 64 KiB
 		{"template", "build", "x", "--dockerfile", filepath.Join(dir, "absent"), "--vcpus", "1", "--memory-gib", "1"}, // no file

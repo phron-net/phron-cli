@@ -87,8 +87,8 @@ A Sandbox is an isolated Linux environment that starts from a Sandbox Template, 
 |---|---|
 | `phron sandbox list [--workspace ID] [--include-deleted]` | Lists the Sandboxes of your Organization, or of one Workspace, through every page. |
 | `phron sandbox get ID` | Shows one Sandbox. |
-| `phron sandbox create NAME --template ID --location ID [--tier TIER] [--vcpus N --memory-gib N] [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Starts a Sandbox and returns at once in state `creating`; read it with `get` until it is `running`. A refusal (a quota, a balance) creates nothing. |
-| `phron sandbox pause ID`, `resume ID [--tier TIER]` | Pauses a running Sandbox with its memory and processes kept, or resumes it as it was. |
+| `phron sandbox create NAME --template ID --location ID [--vcpus N --memory-gib N] [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Starts a Sandbox and returns at once in state `creating`; read it with `get` until it is `running`. A refusal (a quota, a balance) creates nothing. |
+| `phron sandbox pause ID`, `resume ID` | Pauses a running Sandbox with its memory and processes kept, or resumes it as it was. |
 | `phron sandbox fork ID [--count N]` | Makes 1 to 20 copies of a Sandbox. |
 | `phron sandbox delete ID` | Deletes a Sandbox and its state for good. |
 | `phron sandbox timeouts ID [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Changes the timeouts; a flag left out keeps the value. |

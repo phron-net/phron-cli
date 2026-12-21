@@ -22,11 +22,11 @@ const sandboxUsage = `phron sandbox: create, list, read, pause, resume, fork and
 Usage:
   phron sandbox list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox get ID [--output text|json]
-  phron sandbox create NAME --template ID --location ID [--workspace ID] [--tier lite|standard|dedicated]
+  phron sandbox create NAME --template ID --location ID [--workspace ID]
                        [--vcpus N --memory-gib N] [--idle-timeout SECONDS] [--max-lifetime SECONDS]
                        [--paused-retention SECONDS] [--template-version N] [--output text|json]
   phron sandbox pause ID [--output text|json]
-  phron sandbox resume ID [--tier lite|standard|dedicated] [--output text|json]
+  phron sandbox resume ID [--output text|json]
   phron sandbox fork ID [--count N] [--output text|json]
   phron sandbox delete ID [--output text|json]
   phron sandbox timeouts ID [--idle-timeout SECONDS] [--max-lifetime SECONDS] [--paused-retention SECONDS] [--output text|json]
@@ -50,9 +50,9 @@ Usage:
   phron sandbox files watch ID PATH [--recursive] [--output text|json]
   phron sandbox template list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox template get ID [--output text|json]
-  phron sandbox template create NAME --image REF --vcpus N --memory-gib N [--class code|computer] [--tier lite|standard|dedicated]
+  phron sandbox template create NAME --image REF --vcpus N --memory-gib N [--class code|computer]
                        [--idle-timeout SECONDS] [--workspace ID] [--registry-user USER --registry-password-file PATH] [--output text|json]
-  phron sandbox template build NAME --dockerfile PATH --vcpus N --memory-gib N [--class code|computer] [--tier lite|standard|dedicated]
+  phron sandbox template build NAME --dockerfile PATH --vcpus N --memory-gib N [--class code|computer]
                        [--idle-timeout SECONDS] [--workspace ID] [--output text|json]
   phron sandbox template publish ID (--image REF [--registry-user USER --registry-password-file PATH] | --dockerfile PATH) [--output text|json]
   phron sandbox template versions ID [--output text|json]
@@ -67,8 +67,7 @@ your Organization's default Workspace when it is left out.
 create starts a Sandbox in the state CREATING and returns at once; read it again with get until it
 is running. Each run sends a fresh request id, so a create that timed out may still have made the
 Sandbox: read the list before running it again.
-pause keeps the Sandbox's state and ends its connections; resume brings it back as it was, in
-another tier with --tier. fork makes --count copies (1 to 20, default 1) of a Sandbox.
+pause keeps the Sandbox's state and ends its connections; resume brings it back as it was. fork makes --count copies (1 to 20, default 1) of a Sandbox.
 delete removes a Sandbox and its state for good; billing for it stops when it is gone.
 timeouts changes the idle timeout, the lifetime (0 removes it) and how long a paused Sandbox is
 kept (0 keeps it until it is deleted); a flag left out keeps the Sandbox's value.
@@ -261,10 +260,10 @@ func runSandboxList(args []string, stdout, stderr io.Writer) int {
 		return printProto(stdout, stderr, &phronv1.ListSandboxesResponse{Sandboxes: all})
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tNAME\tSTATE\tTEMPLATE\tVERSION\tLOCATION\tTIER\tVCPUS\tMEMORY_GIB\tWORKSPACE")
+	fmt.Fprintln(tw, "ID\tNAME\tSTATE\tTEMPLATE\tVERSION\tLOCATION\tVCPUS\tMEMORY_GIB\tWORKSPACE")
 	for _, sb := range all {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\t%s\t%d\t%d\t%s\n", sb.GetId(), sb.GetName(), sandboxState(sb.GetState()),
-			sb.GetTemplateName(), sb.GetTemplateVersion(), sb.GetLocation(), sandboxTierWord(sb.GetTier()),
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d\t%s\n", sb.GetId(), sb.GetName(), sandboxState(sb.GetState()),
+			sb.GetTemplateName(), sb.GetTemplateVersion(), sb.GetLocation(),
 			sb.GetSize().GetVcpus(), sb.GetSize().GetMemoryGib(), sb.GetWorkspaceId())
 	}
 	if err := tw.Flush(); err != nil {
@@ -278,7 +277,6 @@ func runSandboxCreate(args []string, stdout, stderr io.Writer) int {
 	template := fs.String("template", "", "the Sandbox Template to start from (its id); required")
 	location := fs.String("location", "", "the Location to run in (its id, as the API lists the Locations); required")
 	workspace := fs.String("workspace", "", "the Workspace the Sandbox belongs to; the default Workspace when left out")
-	tier := fs.String("tier", "", "lite, standard or dedicated; the template's tier when left out")
 	vcpus := fs.Int("vcpus", 0, "virtual CPUs; with --memory-gib, instead of the template's size")
 	memory := fs.Int("memory-gib", 0, "memory in GiB; with --vcpus, instead of the template's size")
 	idle := fs.Int("idle-timeout", 0, "seconds without activity after which the Sandbox is paused; the template's when left out")
@@ -301,13 +299,6 @@ func runSandboxCreate(args []string, stdout, stderr io.Writer) int {
 		return usageFail(stderr, "--vcpus and --memory-gib are given together, or neither")
 	}
 	req := &phronv1.CreateSandboxRequest{Name: operands[0], TemplateId: *template, Location: *location, WorkspaceId: *workspace}
-	if given["tier"] {
-		t, ok := parseSandboxTier(*tier)
-		if !ok {
-			return usageFail(stderr, "--tier must be lite, standard or dedicated")
-		}
-		req.Tier = t
-	}
 	if given["vcpus"] {
 		req.Size = &phronv1.SandboxSize{Vcpus: int32(*vcpus), MemoryGib: int32(*memory)}
 	}
@@ -346,8 +337,7 @@ func runSandboxCreate(args []string, stdout, stderr io.Writer) int {
 }
 
 func runSandboxResume(args []string, stdout, stderr io.Writer) int {
-	fs := newFlagSet("sandbox resume", "phron sandbox resume ID [--tier lite|standard|dedicated] [--output text|json]", stderr)
-	tier := fs.String("tier", "", "lite, standard or dedicated; the Sandbox's own tier when left out")
+	fs := newFlagSet("sandbox resume", "phron sandbox resume ID [--output text|json]", stderr)
 	output := outputFlag(fs)
 	operands, err := parseOperands(fs, args, 1)
 	if err != nil {
@@ -357,13 +347,6 @@ func runSandboxResume(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	req := &phronv1.ResumeSandboxRequest{SandboxId: operands[0]}
-	if givenFlags(fs)["tier"] {
-		t, ok := parseSandboxTier(*tier)
-		if !ok {
-			return usageFail(stderr, "--tier must be lite, standard or dedicated")
-		}
-		req.Tier = &t
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
 	defer cancel()
 	c, err := sandboxSession(ctx)
@@ -807,10 +790,10 @@ func printSandbox(stdout, stderr io.Writer, output string, sb *phronv1.Sandbox) 
 	if output == "json" {
 		return printProto(stdout, stderr, sb)
 	}
-	fmt.Fprintf(stdout, "id: %s\nname: %s\nstate: %s\nstate_reason: %s\nworkspace_id: %s\nlocation: %s\ntemplate: %s (version %d)\nclass: %s\ntier: %s\nvcpus: %d\nmemory_gib: %d\nidle_timeout_seconds: %d\npaused_retention_seconds: %d\ncreated_at: %s\n",
+	fmt.Fprintf(stdout, "id: %s\nname: %s\nstate: %s\nstate_reason: %s\nworkspace_id: %s\nlocation: %s\ntemplate: %s (version %d)\nclass: %s\nvcpus: %d\nmemory_gib: %d\nidle_timeout_seconds: %d\npaused_retention_seconds: %d\ncreated_at: %s\n",
 		sb.GetId(), sb.GetName(), sandboxState(sb.GetState()), strings.ToLower(strings.TrimPrefix(sb.GetStateReason().String(), "SANDBOX_STATE_REASON_")),
 		sb.GetWorkspaceId(), sb.GetLocation(), sb.GetTemplateName(), sb.GetTemplateVersion(),
-		strings.ToLower(strings.TrimPrefix(sb.GetClass().String(), "SANDBOX_CLASS_")), sandboxTierWord(sb.GetTier()),
+		strings.ToLower(strings.TrimPrefix(sb.GetClass().String(), "SANDBOX_CLASS_")),
 		sb.GetSize().GetVcpus(), sb.GetSize().GetMemoryGib(), sb.GetIdleTimeoutSeconds(), sb.GetPausedRetentionSeconds(),
 		sb.GetCreatedAt().AsTime().UTC().Format(time.RFC3339))
 	if sb.MaxLifetimeSeconds != nil {
@@ -827,25 +810,8 @@ func sandboxState(s phronv1.SandboxState) string {
 	return strings.ToLower(strings.TrimPrefix(s.String(), "SANDBOX_STATE_"))
 }
 
-func sandboxTierWord(t phronv1.SandboxTier) string {
-	return strings.ToLower(strings.TrimPrefix(t.String(), "SANDBOX_TIER_"))
-}
-
 func portAccessWord(a phronv1.PortAccess) string {
 	return strings.ToLower(strings.TrimPrefix(a.String(), "PORT_ACCESS_"))
-}
-
-// parseSandboxTier reads a tier word; ok is false for any other.
-func parseSandboxTier(s string) (phronv1.SandboxTier, bool) {
-	switch s {
-	case "lite":
-		return phronv1.SandboxTier_SANDBOX_TIER_LITE, true
-	case "standard":
-		return phronv1.SandboxTier_SANDBOX_TIER_STANDARD, true
-	case "dedicated":
-		return phronv1.SandboxTier_SANDBOX_TIER_DEDICATED, true
-	}
-	return 0, false
 }
 
 // givenFlags is the set of flags that appeared on the command line, whatever their value.

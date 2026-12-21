@@ -248,9 +248,6 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
         flag "--template <id>" help="The Sandbox Template to start from" required=#true
         flag "--location <id>" help="The Location to run in, fixed for good" required=#true
         flag "--workspace <id>" help="The Workspace the Sandbox belongs to; the default Workspace when left out"
-        flag "--tier <tier>" help="The tier; the template's tier when left out" {
-            choices "lite" "standard" "dedicated"
-        }
         flag "--vcpus <n>" help="Virtual CPUs; given together with --memory-gib"
         flag "--memory-gib <n>" help="Memory in GiB; given together with --vcpus"
         flag "--idle-timeout <seconds>" help="Seconds without activity after which the Sandbox is paused; the template's when left out"
@@ -272,9 +269,6 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
 
     cmd "resume" help="Resume a paused Sandbox as it was" {
         arg "<id>" help="The Sandbox's ID"
-        flag "--tier <tier>" help="Resume in another tier; the Sandbox's own tier when left out" {
-            choices "lite" "standard" "dedicated"
-        }
         flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
             choices "text" "json"
         }
@@ -465,7 +459,7 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
         A template is made from an OCI image (create) or from a Dockerfile of at most 64 KiB (build),
         with no build context: COPY and ADD of your files fail the build. Its settings are its class,
         code (a user-space kernel, the default) or computer (a virtual machine with its own kernel), and
-        the tier, size and idle timeout its Sandboxes start with. New Sandboxes start from the newest
+        the size and idle timeout its Sandboxes start with. New Sandboxes start from the newest
         published version unless they name another. Deleting a template stops new Sandboxes from
         starting from it; the Sandboxes that run from it are not changed.
         """
@@ -493,9 +487,6 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
             flag "--class <class>" help="code or computer" default="code" {
                 choices "code" "computer"
             }
-            flag "--tier <tier>" help="The tier of the Sandboxes" default="standard" {
-                choices "lite" "standard" "dedicated"
-            }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"
             flag "--workspace <id>" help="The Workspace that owns the template; the default Workspace when left out"
             flag "--registry-user <user>" help="The user that pulls a private image; with --registry-password-file"
@@ -513,9 +504,6 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
             flag "--memory-gib <n>" help="Memory in GiB of the Sandboxes that start from it" required=#true
             flag "--class <class>" help="code or computer" default="code" {
                 choices "code" "computer"
-            }
-            flag "--tier <tier>" help="The tier of the Sandboxes" default="standard" {
-                choices "lite" "standard" "dedicated"
             }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"
             flag "--workspace <id>" help="The Workspace that owns the template; the default Workspace when left out"

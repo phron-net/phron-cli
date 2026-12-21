@@ -87,11 +87,10 @@ func templateOne(args []string, stdout, stderr io.Writer, verb string,
 	return printTemplate(stdout, stderr, *output, tpl)
 }
 
-// templateSizeFlags are the settings every new template takes: its class, its tier, the size and idle timeout its
+// templateSizeFlags are the settings every new template takes: its class, the size and idle timeout its
 // Sandboxes start with, and the Workspace that owns it.
 type templateSizeFlags struct {
 	class     string
-	tier      string
 	vcpus     int
 	memoryGiB int
 	idle      int
@@ -100,7 +99,6 @@ type templateSizeFlags struct {
 
 func addTemplateSizeFlags(fs *flag.FlagSet, f *templateSizeFlags) {
 	fs.StringVar(&f.class, "class", "code", "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)")
-	fs.StringVar(&f.tier, "tier", "standard", "lite, standard or dedicated")
 	fs.IntVar(&f.vcpus, "vcpus", 0, "virtual CPUs of the Sandboxes that start from the template; required")
 	fs.IntVar(&f.memoryGiB, "memory-gib", 0, "memory in GiB of those Sandboxes; required")
 	fs.IntVar(&f.idle, "idle-timeout", 0, "seconds without activity before those Sandboxes are paused; the API's default of 600 when left out")
@@ -113,17 +111,12 @@ func (f templateSizeFlags) settings(name string, given map[string]bool) (*phronv
 	if !ok {
 		return nil, errors.New("--class must be code or computer")
 	}
-	tier, ok := parseSandboxTier(f.tier)
-	if !ok {
-		return nil, errors.New("--tier must be lite, standard or dedicated")
-	}
 	if f.vcpus < 1 || f.memoryGiB < 1 {
 		return nil, errors.New("--vcpus and --memory-gib are required: the size the Sandboxes that start from the template have")
 	}
 	s := &phronv1.SandboxTemplateSettings{
 		Name:        name,
 		Class:       class,
-		DefaultTier: tier,
 		DefaultSize: &phronv1.SandboxSize{Vcpus: int32(f.vcpus), MemoryGib: int32(f.memoryGiB)},
 	}
 	if given["idle-timeout"] {
@@ -377,10 +370,10 @@ func runTemplateList(args []string, stdout, stderr io.Writer) int {
 		return printProto(stdout, stderr, &phronv1.ListSandboxTemplatesResponse{Templates: all})
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tNAME\tVISIBILITY\tCLASS\tTIER\tVCPUS\tMEMORY_GIB\tPUBLISHED_VERSION\tWORKSPACE")
+	fmt.Fprintln(tw, "ID\tNAME\tVISIBILITY\tCLASS\tVCPUS\tMEMORY_GIB\tPUBLISHED_VERSION\tWORKSPACE")
 	for _, t := range all {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\n", t.GetId(), t.GetName(), templateVisibilityWord(t.GetVisibility()),
-			templateClassWord(t.GetClass()), sandboxTierWord(t.GetDefaultTier()), t.GetDefaultSize().GetVcpus(),
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\n", t.GetId(), t.GetName(), templateVisibilityWord(t.GetVisibility()),
+			templateClassWord(t.GetClass()), t.GetDefaultSize().GetVcpus(),
 			t.GetDefaultSize().GetMemoryGib(), t.GetPublishedVersion(), dashIfEmpty(t.GetWorkspaceId()))
 	}
 	if err := tw.Flush(); err != nil {
@@ -472,9 +465,9 @@ func printTemplate(stdout, stderr io.Writer, output string, t *phronv1.SandboxTe
 	if output == "json" {
 		return printProto(stdout, stderr, t)
 	}
-	fmt.Fprintf(stdout, "id: %s\nname: %s\nvisibility: %s\nworkspace_id: %s\nclass: %s\ndefault_tier: %s\ndefault_vcpus: %d\ndefault_memory_gib: %d\ndefault_idle_timeout_seconds: %d\npublished_version: %d\n",
+	fmt.Fprintf(stdout, "id: %s\nname: %s\nvisibility: %s\nworkspace_id: %s\nclass: %s\ndefault_vcpus: %d\ndefault_memory_gib: %d\ndefault_idle_timeout_seconds: %d\npublished_version: %d\n",
 		t.GetId(), t.GetName(), templateVisibilityWord(t.GetVisibility()), dashIfEmpty(t.GetWorkspaceId()), templateClassWord(t.GetClass()),
-		sandboxTierWord(t.GetDefaultTier()), t.GetDefaultSize().GetVcpus(), t.GetDefaultSize().GetMemoryGib(),
+		t.GetDefaultSize().GetVcpus(), t.GetDefaultSize().GetMemoryGib(),
 		t.GetDefaultIdleTimeoutSeconds(), t.GetPublishedVersion())
 	return 0
 }

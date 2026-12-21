@@ -264,18 +264,18 @@ func runSB(args ...string) (int, string, string) {
 }
 
 // Each verb sends the request the API defines: the create with its fresh request id and only the settings that were
-// given, the resume with an optional tier, the fork with its count, the timeouts with absent fields left absent.
+// given, the resume, the fork with its count, the timeouts with absent fields left absent.
 func TestSandboxVerbsMapToTheAPI(t *testing.T) {
 	svc := &stubSandboxes{}
 	setupSandboxAPI(t, svc)
 
-	code, out, errOut := runSB("create", "agent-1", "--template", "tpl-1", "--location", "loc-1", "--tier", "dedicated", "--vcpus", "2", "--memory-gib", "4", "--max-lifetime", "3600")
+	code, out, errOut := runSB("create", "agent-1", "--template", "tpl-1", "--location", "loc-1", "--vcpus", "2", "--memory-gib", "4", "--max-lifetime", "3600")
 	if code != 0 {
 		t.Fatalf("create exit %d: %s", code, errOut)
 	}
 	created := svc.last(t).(*phronv1.CreateSandboxRequest)
 	if created.GetName() != "agent-1" || created.GetTemplateId() != "tpl-1" || created.GetLocation() != "loc-1" ||
-		created.GetTier() != phronv1.SandboxTier_SANDBOX_TIER_DEDICATED || created.GetSize().GetVcpus() != 2 || created.GetSize().GetMemoryGib() != 4 ||
+		created.GetSize().GetVcpus() != 2 || created.GetSize().GetMemoryGib() != 4 ||
 		created.GetMaxLifetimeSeconds() != 3600 || len(created.GetRequestId()) != 36 {
 		t.Fatalf("create request = %v", created)
 	}
@@ -289,14 +289,8 @@ func TestSandboxVerbsMapToTheAPI(t *testing.T) {
 	if code, _, errOut := runSB("resume", "sb-1"); code != 0 {
 		t.Fatalf("resume exit %d: %s", code, errOut)
 	}
-	if got := svc.last(t).(*phronv1.ResumeSandboxRequest); got.Tier != nil {
-		t.Fatalf("resume without --tier sent tier %v", got.Tier)
-	}
-	if code, _, errOut := runSB("resume", "sb-1", "--tier", "lite"); code != 0 {
-		t.Fatalf("resume --tier exit %d: %s", code, errOut)
-	}
-	if got := svc.last(t).(*phronv1.ResumeSandboxRequest); got.Tier == nil || got.GetTier() != phronv1.SandboxTier_SANDBOX_TIER_LITE {
-		t.Fatalf("resume --tier sent %v", got.Tier)
+	if got := svc.last(t).(*phronv1.ResumeSandboxRequest); got.GetSandboxId() != "sb-1" {
+		t.Fatalf("resume sent sandbox %q", got.GetSandboxId())
 	}
 
 	code, out, errOut = runSB("fork", "sb-1", "--count", "3")
@@ -387,7 +381,6 @@ func TestSandboxUsageErrorsReachNoAPI(t *testing.T) {
 		{"nonsense"},
 		{"create", "x"},
 		{"create", "x", "--template", "t", "--location", "l", "--vcpus", "2"},
-		{"create", "x", "--template", "t", "--location", "l", "--tier", "huge"},
 		{"get"},
 		{"get", "a", "b"},
 		{"get", "a", "--output", "xml"},
