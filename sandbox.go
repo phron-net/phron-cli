@@ -17,7 +17,7 @@ import (
 	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
 )
 
-const sandboxUsage = `phron sandbox: create, list, read, pause, resume, fork and delete Sandboxes, and the Workspace secrets they use
+const sandboxUsage = `phron sandbox: create, list, read, pause, resume, fork and delete Sandboxes, run commands and work with files in them, make Sandbox Templates, and manage the Workspace secrets they use
 
 Usage:
   phron sandbox list [--workspace ID] [--include-deleted] [--output text|json]
@@ -38,6 +38,26 @@ Usage:
   phron sandbox secret list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox secret create NAME --header NAME --domain DOMAIN [--domain DOMAIN ...] --value-file PATH [--workspace ID] [--output text|json]
   phron sandbox secret delete ID [--output text|json]
+  phron sandbox exec ID [--cwd DIR] [--env NAME=VALUE ...] -- COMMAND [ARG ...]
+  phron sandbox files ls ID PATH [--depth N] [--output text|json]
+  phron sandbox files stat ID PATH [--output text|json]
+  phron sandbox files cat ID PATH
+  phron sandbox files upload ID LOCAL REMOTE
+  phron sandbox files download ID REMOTE LOCAL
+  phron sandbox files mkdir ID PATH
+  phron sandbox files mv ID FROM TO
+  phron sandbox files rm ID PATH
+  phron sandbox files watch ID PATH [--recursive] [--output text|json]
+  phron sandbox template list [--workspace ID] [--include-deleted] [--output text|json]
+  phron sandbox template get ID [--output text|json]
+  phron sandbox template create NAME --image REF --vcpus N --memory-gib N [--class code|computer] [--tier lite|standard|dedicated]
+                       [--idle-timeout SECONDS] [--workspace ID] [--registry-user USER --registry-password-file PATH] [--output text|json]
+  phron sandbox template build NAME --dockerfile PATH --vcpus N --memory-gib N [--class code|computer] [--tier lite|standard|dedicated]
+                       [--idle-timeout SECONDS] [--workspace ID] [--output text|json]
+  phron sandbox template publish ID (--image REF [--registry-user USER --registry-password-file PATH] | --dockerfile PATH) [--output text|json]
+  phron sandbox template versions ID [--output text|json]
+  phron sandbox template build-log VERSION_ID [--output text|json]
+  phron sandbox template delete ID [--output text|json]
 
 A Sandbox is an isolated Linux environment that starts from a Sandbox Template, pauses with its
 memory and processes kept, and is billed by the second while it runs. ID is a Sandbox's id;
@@ -60,8 +80,30 @@ secret create stores a Workspace secret whose value is sent as a header to the l
 over HTTPS; the value is read from the file PATH ("-" reads standard input) and is never printed
 or returned. It must not be put on the command line.
 
-Commands for running work inside a Sandbox (exec, files, a terminal, ssh) and for Sandbox
-Templates come with later versions of this command.
+exec runs a command in a Sandbox and prints its output as it comes; the command's stdin is empty,
+and the command's exit status is the command's own (1 when it was killed). It starts in the
+Sandbox's home directory unless --cwd names another. The command starts in the Sandbox, so
+stopping this command does not stop it.
+files works on the Sandbox's own files: ls lists a directory (--depth N for the levels below it),
+stat prints one entry, cat writes a file to standard output, upload sends a local file (or "-" for
+standard input) to REMOTE, download writes REMOTE to LOCAL (or to standard output for "-"), mkdir,
+mv and rm change the tree and print nothing when they succeed, and watch prints each change under a
+path until it is interrupted (--recursive for the entries below it). A file's path is inside the
+Sandbox, and a relative path starts in the Sandbox's home directory.
+exec and files need a role that may act on the Sandbox: a read-only role is refused.
+
+template works on Sandbox Templates, the images Sandboxes start from. create makes a template from
+an OCI image; build makes one from a Dockerfile (at most 64 KiB, with no build context: COPY and ADD
+of your files fail the build). --vcpus and --memory-gib give the size of the Sandboxes that start
+from it, and --class code (the default, a user-space kernel) or computer (a virtual machine with its
+own kernel) its isolation. A private image takes --registry-user and --registry-password-file, the
+file holding the password ("-" reads standard input); the password is never on the command line.
+publish adds a version to one of your templates; new Sandboxes start from the newest published
+version unless they name another. versions lists a template's versions, and build-log prints a
+version's build log to standard output: its state goes to standard error. delete removes a
+template: no Sandbox can start from it afterwards, and the Sandboxes that run from it are not changed.
+
+An SSH session or a terminal in a Sandbox comes with a later version of this command.
 
 --output json prints the API's own JSON for a script; text prints the fields one per line (a list
 prints a table). The API client and the endpoint come from the environment (see "phron help").
@@ -133,6 +175,12 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 		return runSandboxQuota(rest, stdout, stderr)
 	case "secret":
 		return runSandboxSecret(rest, stdout, stderr)
+	case "exec":
+		return runSandboxExec(rest, stdout, stderr)
+	case "files":
+		return runSandboxFiles(rest, stdout, stderr)
+	case "template":
+		return runSandboxTemplate(rest, stdout, stderr)
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, sandboxUsage)
 		return 0

@@ -29,6 +29,7 @@ type stubSandboxes struct {
 	requests  []proto.Message
 	sandboxes []*phronv1.Sandbox
 	pages     bool // list in pages of one, to test that the command reads every page
+	noToken   bool // the caller's Role may not act on the Sandbox: ListSandboxPorts gives no access token
 }
 
 func (s *stubSandboxes) record(req connect.AnyRequest, m proto.Message) error {
@@ -170,9 +171,13 @@ func (s *stubSandboxes) ListSandboxPorts(_ context.Context, req *connect.Request
 	if err := s.record(req, req.Msg); err != nil {
 		return nil, err
 	}
+	token := "token-123"
+	if s.noToken {
+		token = ""
+	}
 	return connect.NewResponse(&phronv1.ListSandboxPortsResponse{
 		Ports:       []*phronv1.SandboxPort{{Port: 3000, Access: phronv1.PortAccess_PORT_ACCESS_PUBLIC, Url: "https://3000-sb-1.example.test"}},
-		AccessToken: "token-123",
+		AccessToken: token,
 	}), nil
 }
 
