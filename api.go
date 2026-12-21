@@ -25,6 +25,7 @@ type apiSession struct {
 	token      string
 	servers    phronv1connect.ServerServiceClient
 	workspaces phronv1connect.WorkspaceServiceClient
+	sandboxes  phronv1connect.SandboxServiceClient
 }
 
 // signIn reads the configuration from the environment and signs in as the API
@@ -44,6 +45,7 @@ func signIn(ctx context.Context) (*apiSession, error) {
 		token:      tok.AccessToken,
 		servers:    newServerClient(cfg.Endpoint, tok.AccessToken),
 		workspaces: newWorkspaceClient(cfg.Endpoint, tok.AccessToken),
+		sandboxes:  newSandboxClient(cfg.Endpoint, tok.AccessToken),
 	}, nil
 }
 

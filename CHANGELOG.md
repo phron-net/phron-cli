@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- New `phron sandbox list|get|create|pause|resume|fork|delete|timeouts|ports|port-access|rotate-token|logs|quota|secret`: creates, lists, reads, pauses, resumes, forks and deletes Sandboxes, changes their timeouts and port access, replaces the access token, reads logs and the Workspace's Sandbox limits, and stores, lists and deletes the Workspace secrets Sandboxes send as headers. Each prints the Sandbox one field per line, or the API's JSON with `--output json`; the lists print tables. A refusal is printed as the API words it, with exit status 1. A secret's value is read from a file with `--value-file` (`-` for standard input), never from the command line. Running work inside a Sandbox (exec, files, terminal, ssh) and Sandbox Templates are not in this version.
+- Requires `github.com/phron-net/api` TODO-API-VERSION (the Sandbox calls).
+
 ## 0.7.3
 
 - The examples of `phron server ssh`, `phron server scp` and `phron ssh-proxy` (README, `--help` and the command reference) log in as the system's login user (`debian` in the examples; `ubuntu` on Ubuntu, `almalinux` on AlmaLinux) instead of `root`. Phron's systems install your SSH keys for that user and refuse `root`. The commands are unchanged.

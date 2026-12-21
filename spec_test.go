@@ -21,7 +21,7 @@ var (
 // usagePaths is every command path the usage texts spell out, such as "server start" or "cost month".
 func usagePaths() map[string]bool {
 	paths := map[string]bool{}
-	for _, text := range []string{usage, serverUsage, workspaceUsage, ipv4Usage, costUsage} {
+	for _, text := range []string{usage, serverUsage, workspaceUsage, sandboxUsage, ipv4Usage, costUsage} {
 		for _, line := range strings.Split(text, "\n") {
 			fields := strings.Fields(line)
 			if len(fields) < 2 || fields[0] != "phron" {
@@ -141,7 +141,7 @@ func TestUsageSpecHasEveryFlag(t *testing.T) {
 	}
 	spec := string(raw)
 	seen := map[string]bool{}
-	for _, text := range []string{usage, serverUsage, workspaceUsage, ipv4Usage, costUsage, bmcUsage} {
+	for _, text := range []string{usage, serverUsage, workspaceUsage, sandboxUsage, ipv4Usage, costUsage, bmcUsage} {
 		for _, f := range flagPattern.FindAllString(text, -1) {
 			seen[f] = true
 		}

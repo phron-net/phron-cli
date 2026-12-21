@@ -79,6 +79,30 @@ phron cost month 2026-11 --output json > november.json
 
 `suspend`, `resume` and `limits` print the Workspace as `create` does; `cost` prints a table, and `--output json` prints the API's JSON.
 
+## `phron sandbox`: Sandboxes
+
+A Sandbox is an isolated Linux environment that starts from a Sandbox Template, pauses with its memory and processes kept, and is billed by the second while it runs. The `phron sandbox` commands use the same API client and environment variables as the Server commands. `phron sandbox help` lists every command and flag.
+
+| Command | What it does |
+|---|---|
+| `phron sandbox list [--workspace ID] [--include-deleted]` | Lists the Sandboxes of your Organization, or of one Workspace, through every page. |
+| `phron sandbox get ID` | Shows one Sandbox. |
+| `phron sandbox create NAME --template ID --location ID [--tier TIER] [--vcpus N --memory-gib N] [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Starts a Sandbox and returns at once in state `creating`; read it with `get` until it is `running`. A refusal (a quota, a balance) creates nothing. |
+| `phron sandbox pause ID`, `resume ID [--tier TIER]` | Pauses a running Sandbox with its memory and processes kept, or resumes it as it was. |
+| `phron sandbox fork ID [--count N]` | Makes 1 to 20 copies of a Sandbox. |
+| `phron sandbox delete ID` | Deletes a Sandbox and its state for good. |
+| `phron sandbox timeouts ID [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Changes the timeouts; a flag left out keeps the value. |
+| `phron sandbox ports ID`, `port-access ID PORT private\|public`, `rotate-token ID` | Shows the ports and the access token, makes a port public or private, replaces the access token. |
+| `phron sandbox logs ID [--stream stdout\|stderr\|platform]`, `quota [--workspace ID]` | Shows log lines, or a Workspace's Sandbox limits and what it uses of them. |
+| `phron sandbox secret list\|create\|delete` | Manages the Workspace secrets sent as headers to listed domains. A value is read from a file (`--value-file`, `-` for standard input) and is never printed. |
+
+Running work inside a Sandbox (exec, files, a terminal, ssh) and Sandbox Templates come with later versions of this command.
+
+```sh
+phron sandbox create agent-1 --template "$TEMPLATE_ID" --location "$LOCATION_ID" --output json
+phron sandbox secret create GITHUB_TOKEN --header Authorization --domain api.github.com --value-file token.txt
+```
+
 ## `phron ipv4`: IPv4 Addresses
 
 An IPv4 Address is held by a Workspace in one Location and billed for every hour it is held, attached or not. While it is attached to a Server it is that Server's IPv4 address. `ADDRESS` in the commands below is the address in dotted form or its ID; `phron ipv4 list` shows both.

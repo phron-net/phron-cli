@@ -215,6 +215,173 @@ cmd "workspace" help="List, create, rename, delete, suspend, resume and limit th
     }
 }
 
+cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes, and manage the Workspace secrets they use" {
+    long_help """
+    A Sandbox is an isolated Linux environment that starts from a Sandbox Template, pauses with its
+    memory and processes kept, and is billed by the second while it runs. ID is a Sandbox's ID;
+    phron sandbox list shows them. Commands for running work inside a Sandbox (exec, files, a
+    terminal, ssh) and for Sandbox Templates come with later versions of this command.
+    """
+
+    cmd "list" help="Show the Sandboxes of your Organization, or of one Workspace" {
+        flag "--workspace <id>" help="Only this Workspace's Sandboxes"
+        flag "--include-deleted" help="Also the Sandboxes in state deleted"
+        flag "--output <format>" help="text, or json for the API's own JSON, every page in one message" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "get" help="Show one Sandbox" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "create" help="Start a Sandbox from a Sandbox Template" {
+        long_help """
+        The command returns as soon as the request is accepted, with the Sandbox in state creating;
+        read it with phron sandbox get until it is running. Each run sends a fresh request id, so a
+        create that timed out may still have made the Sandbox: read the list before running it again.
+        """
+        arg "<name>" help="The Sandbox's name, 1 to 63 characters"
+        flag "--template <id>" help="The Sandbox Template to start from" required=#true
+        flag "--location <id>" help="The Location to run in, fixed for good" required=#true
+        flag "--workspace <id>" help="The Workspace the Sandbox belongs to; the default Workspace when left out"
+        flag "--tier <tier>" help="The tier; the template's tier when left out" {
+            choices "lite" "standard" "dedicated"
+        }
+        flag "--vcpus <n>" help="Virtual CPUs; given together with --memory-gib"
+        flag "--memory-gib <n>" help="Memory in GiB; given together with --vcpus"
+        flag "--idle-timeout <seconds>" help="Seconds without activity after which the Sandbox is paused; the template's when left out"
+        flag "--max-lifetime <seconds>" help="The longest lifetime, 60 to 31536000; none when left out"
+        flag "--paused-retention <seconds>" help="Seconds a paused Sandbox is kept, 3600 to 31536000, or 0 until it is deleted; 30 days when left out"
+        flag "--template-version <n>" help="The template version to start from; the newest published when left out"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron sandbox create agent-1 --template <template id> --location <location id>"
+    }
+
+    cmd "pause" help="Pause a running Sandbox, keeping its memory, processes and files" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "resume" help="Resume a paused Sandbox as it was" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--tier <tier>" help="Resume in another tier; the Sandbox's own tier when left out" {
+            choices "lite" "standard" "dedicated"
+        }
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "fork" help="Make copies of a Sandbox" {
+        arg "<id>" help="The source Sandbox's ID"
+        flag "--count <n>" help="The number of copies, 1 to 20" default="1"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "delete" help="Delete a Sandbox and its state, for good" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "timeouts" help="Change a Sandbox's idle timeout, lifetime and paused retention" {
+        long_help "A flag you leave out keeps the Sandbox's value. At least one flag is required."
+        arg "<id>" help="The Sandbox's ID"
+        flag "--idle-timeout <seconds>" help="Seconds without activity after which the Sandbox is paused"
+        flag "--max-lifetime <seconds>" help="The longest lifetime in seconds; 0 removes it"
+        flag "--paused-retention <seconds>" help="Seconds a paused Sandbox is kept; 0 keeps it until it is deleted"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "ports" help="Show the ports set public or private, and the Sandbox's access token" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "port-access" help="Make a port of a Sandbox public or private" {
+        arg "<id>" help="The Sandbox's ID"
+        arg "<port>" help="The port, 1 to 65535"
+        arg "<access>" help="private or public"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "rotate-token" help="Replace a Sandbox's access token; the old one stops working at once" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "logs" help="Show a Sandbox's log lines" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--stream <stream>" help="One stream; every stream when left out" {
+            choices "stdout" "stderr" "platform"
+        }
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "quota" help="Show a Workspace's Sandbox limits and what it uses of them" {
+        flag "--workspace <id>" help="The Workspace; the default Workspace when left out"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "secret" help="Manage the Workspace secrets Sandboxes send as headers" {
+        long_help """
+        A secret's value is sent as a header to the domains it lists, over HTTPS, by the platform; it
+        never enters a Sandbox and is never returned by the API.
+        """
+
+        cmd "list" help="Show a Workspace's secrets" {
+            flag "--workspace <id>" help="The Workspace; the default Workspace when left out"
+            flag "--include-deleted" help="Also the deleted secrets"
+            flag "--output <format>" help="text, or json for the API's own JSON, every page in one message" default="text" {
+                choices "text" "json"
+            }
+        }
+
+        cmd "create" help="Store a secret" {
+            long_help "The value comes from a file, or from standard input with -, and never from the command line."
+            arg "<name>" help="1 to 64 letters, digits and underscores, not starting with a digit"
+            flag "--header <name>" help="The header the value is sent in, such as Authorization" required=#true
+            flag "--domain <domain>" help="A domain the value is sent to, or a wildcard such as *.example.com; repeat for up to 20" required=#true var=#true
+            flag "--value-file <path>" help="A file holding the whole header value, such as Bearer <token>; - reads standard input" required=#true
+            flag "--workspace <id>" help="The Workspace; the default Workspace when left out"
+            flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+                choices "text" "json"
+            }
+            example "phron sandbox secret create GITHUB_TOKEN --header Authorization --domain api.github.com --value-file token.txt"
+        }
+
+        cmd "delete" help="Delete a secret; its value is gone from then on" {
+            arg "<id>" help="The secret's ID"
+            flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+                choices "text" "json"
+            }
+        }
+    }
+}
+
 cmd "ipv4" help="Buy, list, attach, detach, name and delete the IPv4 Addresses of your Organization" {
     long_help """
     An IPv4 Address is held by a Workspace in one Location and billed for every hour it is held,
