@@ -94,6 +94,7 @@ type templateSizeFlags struct {
 	vcpus     int
 	memoryGiB int
 	idle      int
+	egress    string
 	workspace string
 }
 
@@ -102,6 +103,7 @@ func addTemplateSizeFlags(fs *flag.FlagSet, f *templateSizeFlags) {
 	fs.IntVar(&f.vcpus, "vcpus", 0, "virtual CPUs of the Sandboxes that start from the template; required")
 	fs.IntVar(&f.memoryGiB, "memory-gib", 0, "memory in GiB of those Sandboxes; required")
 	fs.IntVar(&f.idle, "idle-timeout", 0, "seconds without activity before those Sandboxes are paused; the API's default of 600 when left out")
+	fs.StringVar(&f.egress, "egress", "", "allow or deny: what outgoing connections of those Sandboxes do by default; allow when left out")
 	fs.StringVar(&f.workspace, "workspace", "", "the Workspace that owns the template; the default Workspace when left out")
 }
 
@@ -122,6 +124,13 @@ func (f templateSizeFlags) settings(name string, given map[string]bool) (*phronv
 	if given["idle-timeout"] {
 		v := int32(f.idle)
 		s.DefaultIdleTimeoutSeconds = &v
+	}
+	if given["egress"] {
+		action, ok := parseEgressAction(f.egress)
+		if !ok {
+			return nil, errors.New("--egress is allow or deny")
+		}
+		s.DefaultEgressPolicy = &phronv1.SandboxEgressPolicy{DefaultAction: action}
 	}
 	return s, nil
 }

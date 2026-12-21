@@ -94,6 +94,9 @@ A Sandbox is an isolated Linux environment that starts from a Sandbox Template, 
 | `phron sandbox timeouts ID [--idle-timeout S] [--max-lifetime S] [--paused-retention S]` | Changes the timeouts; a flag left out keeps the value. |
 | `phron sandbox ports ID`, `port-access ID PORT private\|public`, `rotate-token ID` | Shows the ports and the access token, makes a port public or private, replaces the access token. |
 | `phron sandbox logs ID [--stream stdout\|stderr\|platform]`, `quota [--workspace ID]` | Shows log lines, or a Workspace's Sandbox limits and what it uses of them. |
+| `phron sandbox metrics ID [--since 24h]` | Shows CPU, memory and network use, one line per minute. |
+| `phron sandbox stable-name ID NAME --auth bearer-token\|api-key` | Gives a Sandbox its name at `https://NAME.phronsandbox.com` (port 8080); `--rotate-token` replaces the name's token. |
+| `phron sandbox egress ID --default allow\|deny [--rule allow=api.example.com,443 ...]` | Replaces what the Sandbox's outgoing connections may reach. |
 | `phron sandbox secret list\|create\|delete` | Manages the Workspace secrets sent as headers to listed domains. A value is read from a file (`--value-file`, `-` for standard input) and is never printed. |
 | `phron sandbox exec ID -- COMMAND [ARG ...]` | Runs a command in a Sandbox, prints its output as it comes, and exits with the command's own status. `--cwd DIR` and `--env NAME=VALUE` set its directory and variables. |
 | `phron sandbox files ls\|stat\|cat\|upload\|download\|mkdir\|mv\|rm\|watch ID ...` | Reads, writes, moves and watches the files in a Sandbox. `upload` and `download` take `-` for standard input and output. |

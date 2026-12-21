@@ -35,6 +35,9 @@ Usage:
   phron sandbox rotate-token ID [--output text|json]
   phron sandbox logs ID [--stream stdout|stderr|platform] [--output text|json]
   phron sandbox quota [--workspace ID] [--output text|json]
+  phron sandbox metrics ID [--since DURATION] [--output text|json]
+  phron sandbox stable-name ID NAME --auth bearer-token|api-key [--rotate-token] [--output text|json]
+  phron sandbox egress ID --default allow|deny [--rule ACTION=DESTINATION[,PORT[-PORT]] ...] [--output text|json]
   phron sandbox secret list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox secret create NAME --header NAME --domain DOMAIN [--domain DOMAIN ...] --value-file PATH [--workspace ID] [--output text|json]
   phron sandbox secret delete ID [--output text|json]
@@ -51,9 +54,9 @@ Usage:
   phron sandbox template list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox template get ID [--output text|json]
   phron sandbox template create NAME --image REF --vcpus N --memory-gib N [--class code|computer]
-                       [--idle-timeout SECONDS] [--workspace ID] [--registry-user USER --registry-password-file PATH] [--output text|json]
+                       [--idle-timeout SECONDS] [--egress allow|deny] [--workspace ID] [--registry-user USER --registry-password-file PATH] [--output text|json]
   phron sandbox template build NAME --dockerfile PATH --vcpus N --memory-gib N [--class code|computer]
-                       [--idle-timeout SECONDS] [--workspace ID] [--output text|json]
+                       [--idle-timeout SECONDS] [--egress allow|deny] [--workspace ID] [--output text|json]
   phron sandbox template publish ID (--image REF [--registry-user USER --registry-password-file PATH] | --dockerfile PATH) [--output text|json]
   phron sandbox template versions ID [--output text|json]
   phron sandbox template build-log VERSION_ID [--output text|json]
@@ -75,6 +78,14 @@ ports lists the ports set public or private with port-access, and prints the San
 token for its private ports. rotate-token replaces the token: the old one stops working at once.
 logs prints the log lines of one stream, or of all; quota prints a Workspace's Sandbox limits and
 what it uses of them.
+metrics prints one line per minute of CPU, memory and network use, for the last hour unless --since
+names another span (at most 168h).
+stable-name gives a Sandbox its name at https://NAME.phronsandbox.com, which answers on port 8080;
+the name is set once. --auth says how a request is checked: the name's own bearer token or a Phron
+API Key. --rotate-token replaces the token.
+egress replaces the Sandbox's egress policy as a whole: what its outgoing connections may reach.
+Rules are read in the order given and the first that matches decides; --default decides the rest.
+A DESTINATION is a domain (api.example.com, *.example.com), an address block (192.0.2.0/24) or any.
 secret create stores a Workspace secret whose value is sent as a header to the listed domains
 over HTTPS; the value is read from the file PATH ("-" reads standard input) and is never printed
 or returned. It must not be put on the command line.
@@ -95,7 +106,8 @@ template works on Sandbox Templates, the images Sandboxes start from. create mak
 an OCI image; build makes one from a Dockerfile (at most 64 KiB, with no build context: COPY and ADD
 of your files fail the build). --vcpus and --memory-gib give the size of the Sandboxes that start
 from it, and --class code (the default, a user-space kernel) or computer (a virtual machine with its
-own kernel) its isolation. A private image takes --registry-user and --registry-password-file, the
+own kernel) its isolation. --egress is what their outgoing connections do by default (allow when
+left out). A private image takes --registry-user and --registry-password-file, the
 file holding the password ("-" reads standard input); the password is never on the command line.
 publish adds a version to one of your templates; new Sandboxes start from the newest published
 version unless they name another. versions lists a template's versions, and build-log prints a
@@ -174,6 +186,12 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 		return runSandboxQuota(rest, stdout, stderr)
 	case "secret":
 		return runSandboxSecret(rest, stdout, stderr)
+	case "metrics":
+		return runSandboxMetrics(rest, stdout, stderr)
+	case "stable-name":
+		return runSandboxStableName(rest, stdout, stderr)
+	case "egress":
+		return runSandboxEgress(rest, stdout, stderr)
 	case "exec":
 		return runSandboxExec(rest, stdout, stderr)
 	case "files":
@@ -798,6 +816,9 @@ func printSandbox(stdout, stderr io.Writer, output string, sb *phronv1.Sandbox) 
 		sb.GetCreatedAt().AsTime().UTC().Format(time.RFC3339))
 	if sb.MaxLifetimeSeconds != nil {
 		fmt.Fprintf(stdout, "max_lifetime_seconds: %d\n", sb.GetMaxLifetimeSeconds())
+	}
+	if p := sb.GetEgressPolicy(); p != nil {
+		fmt.Fprintf(stdout, "egress: %s, %d rules\n", egressActionWord(p.GetDefaultAction()), len(p.GetRules()))
 	}
 	if sn := sb.GetStableName(); sn != nil {
 		fmt.Fprintf(stdout, "stable_name: %s\n", sn.GetUrl())

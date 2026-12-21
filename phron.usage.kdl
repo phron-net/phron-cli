@@ -340,6 +340,48 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
         }
     }
 
+    cmd "metrics" help="Show a Sandbox's CPU, memory and network use, one line per minute" {
+        arg "<id>" help="The Sandbox's ID"
+        flag "--since <duration>" help="How far back to read, such as 30m or 24h; at most 168h" default="1h"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "stable-name" help="Give a Sandbox its stable name, or change how a request to it is checked" {
+        long_help """
+        The name is set once. The Sandbox answers at https://NAME.phronsandbox.com on port 8080.
+        With bearer-token the command prints the name's token; with api-key a request needs a Phron
+        API Key whose Role may act on the Workspace.
+        """
+        arg "<id>" help="The Sandbox's ID"
+        arg "<name>" help="3 to 40 lowercase letters, digits and single hyphens, starting with a letter"
+        flag "--auth <mode>" help="How a request to the name is checked" required=#true {
+            choices "bearer-token" "api-key"
+        }
+        flag "--rotate-token" help="Replace the name's bearer token; the old one stops working at once"
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+    }
+
+    cmd "egress" help="Replace what a Sandbox's outgoing connections may reach" {
+        long_help """
+        The policy is replaced as a whole and applies to a running Sandbox at once. Rules are read in
+        the order given and the first that matches decides; --default decides the rest. Private address
+        ranges and outgoing mail on ports 25 and 465 are closed in every Sandbox.
+        """
+        arg "<id>" help="The Sandbox's ID"
+        flag "--default <action>" help="What a connection no rule matches does" required=#true {
+            choices "allow" "deny"
+        }
+        flag "--rule <rule>" help="ACTION=DESTINATION[,PORT[-PORT]]; a domain, a CIDR block or any; repeat for up to 100" var=#true
+        flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
+            choices "text" "json"
+        }
+        example "phron sandbox egress <sandbox id> --default deny --rule allow=api.example.com,443"
+    }
+
     cmd "secret" help="Manage the Workspace secrets Sandboxes send as headers" {
         long_help """
         A secret's value is sent as a header to the domains it lists, over HTTPS, by the platform; it
@@ -488,6 +530,9 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
                 choices "code" "computer"
             }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"
+            flag "--egress <action>" help="What outgoing connections of those Sandboxes do by default; allow when left out" {
+                choices "allow" "deny"
+            }
             flag "--workspace <id>" help="The Workspace that owns the template; the default Workspace when left out"
             flag "--registry-user <user>" help="The user that pulls a private image; with --registry-password-file"
             flag "--registry-password-file <path>" help="A file holding the pull password (- reads standard input); with --registry-user"
@@ -506,6 +551,9 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
                 choices "code" "computer"
             }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"
+            flag "--egress <action>" help="What outgoing connections of those Sandboxes do by default; allow when left out" {
+                choices "allow" "deny"
+            }
             flag "--workspace <id>" help="The Workspace that owns the template; the default Workspace when left out"
             flag "--output <format>" help="text, or json for the API's own JSON" default="text" {
                 choices "text" "json"
