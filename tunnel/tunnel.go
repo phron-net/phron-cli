@@ -143,6 +143,7 @@ type Conn struct {
 
 	pending []byte
 	readErr error
+	dropped bool
 
 	stop      chan struct{}
 	closeOnce sync.Once
@@ -176,6 +177,7 @@ func (c *Conn) Read(p []byte) (int, error) {
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 				err = io.EOF
+				c.dropped = true
 			}
 			c.readErr = err
 			return 0, err
@@ -199,6 +201,10 @@ func (c *Conn) Read(p []byte) (int, error) {
 	c.pending = c.pending[n:]
 	return n, nil
 }
+
+// Dropped reports that Read ended with no close frame from the server: the connection was cut. Call it from the
+// goroutine that reads, or after that goroutine has ended.
+func (c *Conn) Dropped() bool { return c.dropped }
 
 // maxWrite is the most one frame carries.
 const maxWrite = 16 * 1024

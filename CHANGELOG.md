@@ -7,6 +7,7 @@
 - New `phron sandbox exec ID -- COMMAND [ARG ...]`: runs a command in a Sandbox and prints its output as it comes, with the command's own exit status (`--cwd` and `--env NAME=VALUE` set its directory and variables; its stdin is empty).
 - New `phron sandbox files ls|stat|cat|upload|download|mkdir|mv|rm|watch`: reads, writes, moves and watches the files in a Sandbox. The commands that change the tree print nothing when they succeed. A file moves as bytes: `upload` and `download` take `-` for standard input and output.
 - New `phron sandbox template list|get|create|build|publish|versions|build-log|delete`: makes Sandbox Templates from an OCI image (`create`) or a Dockerfile of at most 64 KiB (`build`), with the size and class their Sandboxes start with, publishes versions, and prints a version's build log. A private image's pull password is read from a file with `--registry-password-file`, never from the command line.
+- New `phron sandbox ssh` and `scp` (and `ssh-proxy --sandbox`): the system's ssh and scp to a Sandbox over the API, with the Sandbox's host key checked. An open session counts as use of the Sandbox.
 - Requires `github.com/phron-net/api` TODO-API-VERSION (the Sandbox calls).
 
 ## 0.7.3

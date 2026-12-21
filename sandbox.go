@@ -17,7 +17,7 @@ import (
 	"github.com/phron-net/api/gen/zonhoren/phron/v1/phronv1connect"
 )
 
-const sandboxUsage = `phron sandbox: create, list, read, pause, resume, fork and delete Sandboxes, run commands and work with files in them, make Sandbox Templates, and manage the Workspace secrets they use
+const sandboxUsage = `phron sandbox: create, list, read, pause, resume, fork and delete Sandboxes, connect with SSH, run commands and work with files in them, make Sandbox Templates, and manage the Workspace secrets they use
 
 Usage:
   phron sandbox list [--workspace ID] [--include-deleted] [--output text|json]
@@ -41,6 +41,8 @@ Usage:
   phron sandbox secret list [--workspace ID] [--include-deleted] [--output text|json]
   phron sandbox secret create NAME --header NAME --domain DOMAIN [--domain DOMAIN ...] --value-file PATH [--workspace ID] [--output text|json]
   phron sandbox secret delete ID [--output text|json]
+  phron sandbox ssh [ssh options] [user@]ID [-- ssh options] [command]
+  phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path
   phron sandbox exec ID [--cwd DIR] [--env NAME=VALUE ...] -- COMMAND [ARG ...]
   phron sandbox files ls ID PATH [--depth N] [--output text|json]
   phron sandbox files stat ID PATH [--output text|json]
@@ -114,7 +116,11 @@ version unless they name another. versions lists a template's versions, and buil
 version's build log to standard output: its state goes to standard error. delete removes a
 template: no Sandbox can start from it afterwards, and the Sandboxes that run from it are not changed.
 
-An SSH session or a terminal in a Sandbox comes with a later version of this command.
+ssh and scp run your system's ssh and scp over the API, with the Sandbox's host key read from the API
+and checked. The login is "user" unless you name one. For rsync: rsync -e "phron sandbox ssh" SRC ID:PATH
+An open connection counts as use: a Sandbox with a forgotten SSH session keeps running, and is billed,
+for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together; each ssh, scp or
+rsync takes one. A paused Sandbox is not woken: resume it first.
 
 --output json prints the API's own JSON for a script; text prints the fields one per line (a list
 prints a table). The API client and the endpoint come from the environment (see "phron help").
@@ -186,6 +192,10 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 		return runSandboxQuota(rest, stdout, stderr)
 	case "secret":
 		return runSandboxSecret(rest, stdout, stderr)
+	case "ssh":
+		return runSandboxSSH(rest, stderr)
+	case "scp":
+		return runSandboxSCP(rest, stderr)
 	case "metrics":
 		return runSandboxMetrics(rest, stdout, stderr)
 	case "stable-name":

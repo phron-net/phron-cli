@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"regexp"
 	"sync"
@@ -22,11 +23,20 @@ func runSSHProxy(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	server := fs.String("server", "", "the Server's id")
 	port := fs.Int("port", 22, "the Server's port (the tunnel allows 22)")
+	sandbox := fs.String("sandbox", "", "the Sandbox's id, instead of --server")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if !serverIDPattern.MatchString(*server) {
-		fmt.Fprintln(stderr, "phron: --server must be the Server's id (a UUID)")
+	target := *server
+	if *sandbox != "" {
+		if *server != "" {
+			fmt.Fprintln(stderr, "phron: name one of --server and --sandbox")
+			return 2
+		}
+		target = *sandbox
+	}
+	if !serverIDPattern.MatchString(target) {
+		fmt.Fprintln(stderr, "phron: --server or --sandbox must be an id (a UUID)")
 		return 2
 	}
 	cfg, err := tunnel.ConfigFromEnv()
@@ -42,7 +52,15 @@ func runSSHProxy(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "phron:", err)
 		return 1
 	}
-	conn, err := tunnel.Dial(ctx, cfg.Endpoint, *server, *port, token.AccessToken)
+	var conn net.Conn
+	if *sandbox != "" {
+		conn, err = tunnel.Open(ctx, cfg.Endpoint, "/sandboxes/"+*sandbox+"/ssh", nil, token.AccessToken, "SSH to a Sandbox")
+		if err == nil {
+			conn = sandboxConn{Conn: conn, id: *sandbox}
+		}
+	} else {
+		conn, err = tunnel.Dial(ctx, cfg.Endpoint, *server, *port, token.AccessToken)
+	}
 	cancel()
 	if err != nil {
 		fmt.Fprintln(stderr, "phron:", err)

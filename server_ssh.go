@@ -241,7 +241,12 @@ func dropSeparator(args []string) []string {
 // Server. ssh runs a ProxyCommand through a shell and expands %-tokens in it,
 // so the executable's path is quoted for the shell and each % is doubled.
 func proxyOption(exe, serverID string) string {
-	return "ProxyCommand=" + strings.ReplaceAll(shellQuote(exe)+" ssh-proxy --server "+serverID, "%", "%%")
+	return proxyCommand(exe, "--server "+serverID)
+}
+
+// proxyCommand is the ssh option that runs this binary's ssh-proxy with target.
+func proxyCommand(exe, target string) string {
+	return "ProxyCommand=" + strings.ReplaceAll(shellQuote(exe)+" ssh-proxy "+target, "%", "%%")
 }
 
 // shellQuote quotes one word for the shell that runs a ProxyCommand.

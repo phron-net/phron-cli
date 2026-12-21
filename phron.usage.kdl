@@ -215,12 +215,12 @@ cmd "workspace" help="List, create, rename, delete, suspend, resume and limit th
     }
 }
 
-cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes, run commands and work with files in them, make Sandbox Templates, and manage the Workspace secrets they use" {
+cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes, run commands and work with files in them, make Sandbox Templates, and manage the Workspace secrets they use; connect with SSH" {
     long_help """
     A Sandbox is an isolated Linux environment that starts from a Sandbox Template, pauses with its
     memory and processes kept, and is billed by the second while it runs. ID is a Sandbox's ID;
-    phron sandbox list shows them. An SSH session or a terminal in a Sandbox comes with a later
-    version of this command.
+    phron sandbox list shows them. An open SSH connection counts as use: a Sandbox with a forgotten
+    session keeps running, and is billed, for up to 12 hours.
     """
 
     cmd "list" help="Show the Sandboxes of your Organization, or of one Workspace" {
@@ -415,6 +415,27 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
                 choices "text" "json"
             }
         }
+    }
+
+    cmd "ssh" help="Run ssh to a Sandbox, with no SSH configuration needed" {
+        long_help """
+        Runs the system's ssh over the API, with the Sandbox's host key read from the API and checked.
+        The login is user unless you name one. A Sandbox has 4 places for terminals and SSH connections
+        together; each ssh, scp or rsync takes one. A paused Sandbox is not woken: resume it first. An
+        open connection counts as use, so a forgotten session keeps the Sandbox running, and billed,
+        for up to 12 hours. For rsync: rsync -e "phron sandbox ssh" <source> <id>:<path>
+        """
+        arg "<target>" help="[user@]<sandbox>: the Sandbox's ID, with an optional user name"
+        arg "[command]" help="A command to run in the Sandbox" var=#true
+        example "phron sandbox ssh <sandbox id> -- -L 8080:localhost:8080" header="Forward a port"
+    }
+
+    cmd "scp" help="Run scp to or from a Sandbox the same way" {
+        long_help """
+        Options for scp go in front of the operands. A Sandbox operand is written [user@]<id>:<path>.
+        """
+        arg "<paths>" help="Local paths and [user@]<id>:<path> operands" var=#true
+        example "phron sandbox scp report.txt <sandbox id>:/tmp/"
     }
 
     cmd "exec" help="Run a command in a Sandbox and print its output as it comes" {
@@ -695,12 +716,13 @@ cmd "cost" help="Read what Workspaces cost" {
     }
 }
 
-cmd "ssh-proxy" help="An SSH ProxyCommand that reaches a Server through the Phron API" {
+cmd "ssh-proxy" help="An SSH ProxyCommand that reaches a Server or a Sandbox through the Phron API" {
     long_help """
     Opens a tunnel to the Server through the API and copies bytes between it and standard input and
     output, so SSH works from a network with no IPv6, such as a CI runner.
     """
-    flag "--server <id>" help="The Server's ID" required=#true
+    flag "--server <id>" help="The Server's ID"
+    flag "--sandbox <id>" help="The Sandbox's ID, instead of --server"
     flag "--port <port>" help="The Server's port; the tunnel allows 22" default="22"
     example "ssh -o ProxyCommand=\"phron ssh-proxy --server <server id>\" <login user>@<server's address>"
 }
