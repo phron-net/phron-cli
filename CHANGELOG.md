@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0 (not released)
+
+`phron` is rewritten in Rust and has a command for every operation of the public API.
+
+- New commands for Servers, File Systems, load balancers, Object Storage, private networks, SSH keys, custom operating systems and more; `phron search` finds one and `--schema` describes it.
+- `--dry-run` on a command that changes something.
+
+Changes to check before upgrading a script:
+
+- Destructive commands, among them `ipv4 delete`, `workspace delete` and `workspace suspend`, now need `--yes` outside a terminal.
+- Output is JSON whenever it is not a terminal. `--output json` wraps the API's answer in `{"data": …}`, and the answer is the API's whole response (`{"data": {"workspace": …}}` where 0.7 printed the Workspace). `--output text` is gone.
+- A refusal is `{"error": {"code": …, "message": …}}` on standard error. The exit statuses are unchanged: 0, 1 and 2.
+- `server create`, `get`, `list` and `delete` are new; `workspace` and `cost` commands take IDs as before.
+- The Go package `tunnel` stays at its released versions.
+
 ## 0.8.0
 
 - New `phron sandbox list|get|create|pause|resume|fork|delete|timeouts|ports|port-access|rotate-token|logs|quota|secret`: creates, lists, reads, pauses, resumes, forks and deletes Sandboxes, changes their timeouts and port access, replaces the access token, reads logs and the Workspace's Sandbox limits, and stores, lists and deletes the Workspace secrets Sandboxes send as headers. Each prints the Sandbox one field per line, or the API's JSON with `--output json`; the lists print tables. A refusal is printed as the API words it, with exit status 1. A secret's value is read from a file with `--value-file` (`-` for standard input), never from the command line.
