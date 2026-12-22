@@ -8,6 +8,7 @@ use buffa_descriptor::generated::descriptor::{
     DescriptorProto, EnumDescriptorProto, FieldDescriptorProto, FileDescriptorProto,
     FileDescriptorSet,
 };
+use serde_json::{Map, Value, json};
 
 const DESCRIPTORS: &[u8] = include_bytes!("../api/phron.binpb");
 
@@ -19,6 +20,8 @@ const FILE_MESSAGE_TYPE: i32 = 4;
 const FILE_SERVICE: i32 = 6;
 const MESSAGE_FIELD: i32 = 2;
 const SERVICE_METHOD: i32 = 2;
+/// How deep the fields of a message typed as JSON are described.
+const SHAPE_DEPTH: usize = 4;
 
 /// What a request field takes on the command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +52,8 @@ pub struct Field {
     /// Declared `optional`: unset differs from the zero value.
     pub optional: bool,
     pub help: String,
+    /// For a field typed as JSON: the JSON Schema of one value, with the names and enum values that are sent.
+    pub shape: Option<Value>,
 }
 
 /// One operation of the API.
@@ -220,13 +225,99 @@ impl<'a> Types<'a> {
             .messages
             .get(type_name)
             .is_some_and(|m| m.message.options.map_entry == Some(true));
+        let shape = (kind == Kind::Json).then(|| {
+            if is_map {
+                self.value_schema(field, 0)
+            } else {
+                self.message_schema(type_name, 0)
+            }
+        });
         Field {
+            shape,
             json: field.json_name.clone().unwrap_or_else(|| name.clone()),
             name,
             kind,
             repeated: field.label == Some(Label::LABEL_REPEATED) && !is_map,
             optional: field.proto3_optional == Some(true),
             help,
+        }
+    }
+
+    /// The JSON Schema of the message `type_name`.
+    fn message_schema(&self, type_name: &str, depth: usize) -> Value {
+        let Some(message) = self.messages.get(type_name) else {
+            return json!({ "type": "object" });
+        };
+        if depth >= SHAPE_DEPTH {
+            return json!({ "type": "object" });
+        }
+        let properties: Map<String, Value> = message
+            .message
+            .field
+            .iter()
+            .map(|field| {
+                let name = field
+                    .json_name
+                    .clone()
+                    .or_else(|| field.name.clone())
+                    .unwrap_or_default();
+                (name, self.value_schema(field, depth + 1))
+            })
+            .collect();
+        json!({ "type": "object", "properties": properties })
+    }
+
+    /// The JSON Schema of a field inside a message.
+    fn value_schema(&self, field: &FieldDescriptorProto, depth: usize) -> Value {
+        let type_name = field.type_name.as_deref().unwrap_or_default();
+        if let Some(entry) = self
+            .messages
+            .get(type_name)
+            .filter(|m| m.message.options.map_entry == Some(true))
+        {
+            let value = entry
+                .message
+                .field
+                .iter()
+                .find(|f| f.number == Some(2))
+                .map_or_else(|| json!({}), |f| self.value_schema(f, depth + 1));
+            return json!({ "type": "object", "additionalProperties": value });
+        }
+        let one = match field.r#type {
+            Some(Type::TYPE_BOOL) => json!({ "type": "boolean" }),
+            Some(
+                Type::TYPE_INT32
+                | Type::TYPE_SINT32
+                | Type::TYPE_SFIXED32
+                | Type::TYPE_UINT32
+                | Type::TYPE_FIXED32
+                | Type::TYPE_INT64
+                | Type::TYPE_SINT64
+                | Type::TYPE_SFIXED64
+                | Type::TYPE_UINT64
+                | Type::TYPE_FIXED64,
+            ) => json!({ "type": "integer" }),
+            Some(Type::TYPE_FLOAT | Type::TYPE_DOUBLE) => json!({ "type": "number" }),
+            Some(Type::TYPE_ENUM) => {
+                let values: Vec<String> = self
+                    .enum_values(type_name)
+                    .into_iter()
+                    .map(|(_, sent)| sent)
+                    .collect();
+                json!({ "type": "string", "enum": values })
+            }
+            Some(Type::TYPE_MESSAGE) if type_name == ".google.protobuf.Timestamp" => {
+                json!({ "type": "string", "format": "date-time" })
+            }
+            Some(Type::TYPE_MESSAGE) if type_name != ".google.protobuf.Duration" => {
+                self.message_schema(type_name, depth)
+            }
+            _ => json!({ "type": "string" }),
+        };
+        if field.label == Some(Label::LABEL_REPEATED) {
+            json!({ "type": "array", "items": one })
+        } else {
+            one
         }
     }
 
@@ -293,5 +384,23 @@ mod tests {
         let force = stop.fields.iter().find(|f| f.name == "force").unwrap();
         assert_eq!(force.kind, Kind::Bool);
         assert!(methods.iter().any(|m| !m.help.is_empty()));
+    }
+
+    #[test]
+    fn a_field_typed_as_json_is_described() {
+        let methods = methods().unwrap();
+        let create = methods
+            .iter()
+            .find(|m| m.name == "ServerService/CreateServer")
+            .unwrap();
+        let size = create.fields.iter().find(|f| f.name == "size").unwrap();
+        let shape = size.shape.as_ref().unwrap();
+        assert_eq!(shape["properties"]["memoryGib"]["type"], "integer");
+        assert!(
+            !shape["properties"]["tier"]["enum"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 }

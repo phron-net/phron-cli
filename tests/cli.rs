@@ -324,3 +324,15 @@ async fn version_prints_the_version_alone() {
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.trim(), format!("phron {}", env!("CARGO_PKG_VERSION")));
 }
+
+/// An agent builds a `--size` from the schema alone.
+#[tokio::test]
+async fn the_schema_says_what_a_json_field_takes() {
+    let (_server, api) = server().await;
+    let (code, out) = run(&api, &["server", "create", "--schema"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("memoryGib") && out.contains("SERVER_TIER_"),
+        "{out}"
+    );
+}

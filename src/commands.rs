@@ -211,8 +211,24 @@ fn flag(field: &Field) -> String {
     }
 }
 
+/// The field's comment, and for one typed as JSON the names it takes.
+fn arg_help(field: &Field) -> String {
+    let mut help = field.help.replace('\n', " ");
+    let names = field
+        .shape
+        .as_ref()
+        .and_then(|shape| shape["properties"].as_object())
+        .map(|properties| properties.keys().cloned().collect::<Vec<_>>().join(", "));
+    if let Some(names) = names {
+        help = format!("{help} JSON with: {names} (--schema describes them)")
+            .trim_start()
+            .to_string();
+    }
+    help
+}
+
 fn arg(field: &Field, positional: bool) -> Arg {
-    let mut arg = Arg::new(arg_id(field)).help(field.help.replace('\n', " "));
+    let mut arg = Arg::new(arg_id(field)).help(arg_help(field));
     if positional {
         arg = arg
             .required(true)
@@ -273,7 +289,11 @@ fn request_schema(method: &Method, op: Op) -> Value {
             Kind::Json => "object",
             Kind::Text | Kind::Enum(_) => "string",
         };
-        let mut property = json!({ "type": kind, "description": field.help });
+        let mut property = field
+            .shape
+            .clone()
+            .unwrap_or_else(|| json!({ "type": kind }));
+        property["description"] = json!(field.help);
         if let Kind::Enum(choices) = &field.kind {
             property["enum"] = choices.iter().map(|(typed, _)| typed.clone()).collect();
         }
