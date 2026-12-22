@@ -114,6 +114,9 @@ async fn connect(endpoint: &http::Uri, secure: bool) -> cli_engine::Result<TcpSt
     let port = endpoint.port_u16().unwrap_or(if secure { 443 } else { 80 });
     let unreachable =
         |e: std::io::Error| error("unavailable", format!("could not reach the API: {e}"));
+    if let Some(proxy) = unread_proxy(endpoint, secure) {
+        return Err(unsupported(&proxy));
+    }
     let Some(proxy) = Matcher::from_env().intercept(endpoint) else {
         let bare = host.trim_start_matches('[').trim_end_matches(']');
         return TcpStream::connect((bare, port)).await.map_err(unreachable);
@@ -121,10 +124,7 @@ async fn connect(endpoint: &http::Uri, secure: bool) -> cli_engine::Result<TcpSt
 
     let uri = proxy.uri();
     if uri.scheme_str() != Some("http") {
-        return Err(error(
-            "configuration",
-            format!("the proxy {uri} is not supported; use an http:// proxy URL in HTTPS_PROXY"),
-        ));
+        return Err(unsupported(&uri.to_string()));
     }
     let proxy_host = uri
         .host()
@@ -172,6 +172,42 @@ async fn connect(endpoint: &http::Uri, secure: bool) -> cli_engine::Result<TcpSt
         ));
     }
     Ok(stream)
+}
+
+/// The proxy set for `endpoint` that hyper-util cannot read (`socks://`, `ftp://`), without its credentials. It would be
+/// dropped and the API dialed directly, around the proxy the person asked for.
+fn unread_proxy(endpoint: &http::Uri, secure: bool) -> Option<String> {
+    let names = if secure {
+        ["HTTPS_PROXY", "https_proxy"]
+    } else {
+        ["HTTP_PROXY", "http_proxy"]
+    };
+    // As hyper-util reads them: the first that is set, and `NO_PROXY` the same way.
+    let first = |names: [&str; 2]| names.iter().find_map(|name| std::env::var(name).ok());
+    let value = first(names).filter(|value| !value.is_empty())?;
+    let applies = |proxy: &str, excluded: String| {
+        let matcher = Matcher::builder().all(proxy).no(excluded).build();
+        matcher.intercept(endpoint).is_some()
+    };
+    let excluded = first(["NO_PROXY", "no_proxy"]).unwrap_or_default();
+    // A proxy that can be read stands in to ask whether `NO_PROXY` names the host.
+    if applies(&value, String::new()) || !applies("http://proxy.invalid", excluded) {
+        return None;
+    }
+    let (scheme, rest) = match value.split_once("://") {
+        Some((scheme, rest)) => (format!("{scheme}://"), rest),
+        None => (String::new(), value.as_str()),
+    };
+    let address = rest.rsplit('@').next().unwrap_or_default();
+    Some(format!("{scheme}{address}"))
+}
+
+fn unsupported(proxy: &str) -> CliCoreError {
+    let variables = "HTTPS_PROXY or HTTP_PROXY";
+    error(
+        "configuration",
+        format!("the proxy {proxy} is not supported; use an http:// proxy URL in {variables}"),
+    )
 }
 
 fn closed(frame: Option<&CloseFrame>) -> cli_engine::Result<End> {

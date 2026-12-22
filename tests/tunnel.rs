@@ -178,12 +178,27 @@ async fn a_proxy_that_refuses_is_named_with_its_status() {
 #[tokio::test]
 async fn a_proxy_of_another_scheme_is_refused_and_not_gone_around() {
     let endpoint = greeting().await;
-    let output = ssh_proxy(&endpoint, "socks5://127.0.0.1:1080", "localhost").await;
-    let told = errors(&output);
-    assert_eq!(output.status.code(), Some(1), "{told}");
-    assert!(told.contains("socks5"), "{told}");
-    assert!(told.contains("is not supported"), "{told}");
-    assert!(output.stdout.is_empty());
+    for (http_proxy, named) in [
+        ("socks5://127.0.0.1:1080", "socks5://127.0.0.1:1080"),
+        ("socks://127.0.0.1:1080", "socks://127.0.0.1:1080"),
+        ("ftp://user:secret@127.0.0.1:21", "ftp://127.0.0.1:21"),
+    ] {
+        let output = ssh_proxy(&endpoint, http_proxy, "localhost").await;
+        let told = errors(&output);
+        assert_eq!(output.status.code(), Some(1), "{http_proxy}: {told}");
+        assert!(told.contains(named), "{http_proxy}: {told}");
+        assert!(told.contains("is not supported"), "{http_proxy}: {told}");
+        assert!(!told.contains("secret"), "{told}");
+        assert!(output.stdout.is_empty(), "{http_proxy}");
+    }
+}
+
+#[tokio::test]
+async fn no_proxy_also_covers_a_proxy_of_another_scheme() {
+    let endpoint = greeting().await;
+    let output = ssh_proxy(&endpoint, "ftp://127.0.0.1:21", "localhost,127.0.0.1").await;
+    assert!(output.status.success(), "{}", errors(&output));
+    assert_eq!(output.stdout, b"hello", "{}", errors(&output));
 }
 
 /// Runs `args` against a stand-in that refuses the WebSocket at `route` with a 403. What was printed, and the handshake.
