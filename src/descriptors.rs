@@ -1,16 +1,18 @@
-//! The public API as the embedded descriptor set describes it: every operation, its request fields and their comments, and how its
-//! answer is laid out for a person.
+//! The public API as the embedded descriptor set describes it: every operation, whether it reads, changes or destroys, its request
+//! fields and their comments, and how its answer is laid out for a person.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use buffa::Message as _;
+use buffa::{ExtensionSet as _, Message as _, UnknownFieldData};
 use buffa_descriptor::generated::descriptor::field_descriptor_proto::{Label, Type};
 use buffa_descriptor::generated::descriptor::{
     DescriptorProto, EnumDescriptorProto, FieldDescriptorProto, FileDescriptorProto,
-    FileDescriptorSet,
+    FileDescriptorSet, MethodOptions,
 };
-use cli_engine::{Alignment, TableColumn};
+use cli_engine::{Alignment, TableColumn, Tier};
 use serde_json::{Map, Value, json};
+
+use crate::unmarked;
 
 const DESCRIPTORS: &[u8] = include_bytes!("../api/phron.binpb");
 
@@ -22,6 +24,8 @@ const FILE_MESSAGE_TYPE: i32 = 4;
 const FILE_SERVICE: i32 = 6;
 const MESSAGE_FIELD: i32 = 2;
 const SERVICE_METHOD: i32 = 2;
+/// The field number in `google.protobuf.MethodOptions` of the option `operation_tier` of `zonhoren/phron/v1/operation.proto`.
+const OPERATION_TIER: u32 = 50001;
 /// How deep the fields of a message typed as JSON are described.
 const SHAPE_DEPTH: usize = 4;
 /// Long texts: a table that is too wide for the terminal loses its last columns first, so these come late.
@@ -66,6 +70,8 @@ pub struct Method {
     /// `Service/Method`, such as `ServerService/CreateServer`.
     pub name: String,
     pub help: String,
+    /// What it does to what exists.
+    pub tier: Tier,
     pub fields: Vec<Field>,
     /// The answer's fields as a person reads them in a terminal.
     pub view: Vec<TableColumn>,
@@ -88,11 +94,56 @@ pub struct Items {
     pub names: Vec<String>,
 }
 
+fn descriptor_set() -> Result<FileDescriptorSet, String> {
+    FileDescriptorSet::decode_from_slice(DESCRIPTORS)
+        .map_err(|e| format!("the embedded API description cannot be read: {e}"))
+}
+
+/// The tier the description gives an operation. A value this build does not know is destructive.
+fn marked_tier(options: &MethodOptions) -> Option<Tier> {
+    options
+        .unknown_fields()
+        .iter()
+        .rfind(|field| field.number == OPERATION_TIER)
+        .map(|field| match field.data {
+            UnknownFieldData::Varint(1) => Tier::Read,
+            UnknownFieldData::Varint(2) => Tier::Mutate,
+            _ => Tier::Destructive,
+        })
+}
+
+/// The tier of the operation `rpc`. In a description that says tiers, one it says nothing about is destructive; so is one that
+/// neither a description without tiers nor [`unmarked`] says anything about.
+fn tier(rpc: &str, mark: Option<Tier>, description_is_marked: bool) -> Tier {
+    match mark {
+        Some(tier) => tier,
+        None if description_is_marked => Tier::Destructive,
+        None if unmarked::READ.contains(&rpc) => Tier::Read,
+        None if unmarked::CHANGE.contains(&rpc) => Tier::Mutate,
+        None => Tier::Destructive,
+    }
+}
+
+fn says_tiers(set: &FileDescriptorSet) -> bool {
+    set.file
+        .iter()
+        .filter(|file| file.package.as_deref() == Some(PACKAGE))
+        .flat_map(|file| &file.service)
+        .flat_map(|service| &service.method)
+        .any(|method| marked_tier(&method.options).is_some())
+}
+
+/// Whether the embedded description says any operation's tier.
+#[cfg(test)]
+pub fn description_is_marked() -> Result<bool, String> {
+    Ok(says_tiers(&descriptor_set()?))
+}
+
 /// Every operation of the public API.
 pub fn methods() -> Result<Vec<Method>, String> {
-    let set = FileDescriptorSet::decode_from_slice(DESCRIPTORS)
-        .map_err(|e| format!("the embedded API description cannot be read: {e}"))?;
+    let set = descriptor_set()?;
     let types = Types::of(&set);
+    let description_is_marked = says_tiers(&set);
     let mut methods = Vec::new();
     for file in &set.file {
         if file.package.as_deref() != Some(PACKAGE) {
@@ -116,8 +167,10 @@ pub fn methods() -> Result<Vec<Method>, String> {
                         index(method_index),
                     ],
                 );
+                let name = format!("{service_name}/{method_name}");
                 methods.push(Method {
-                    name: format!("{service_name}/{method_name}"),
+                    tier: tier(&name, marked_tier(&method.options), description_is_marked),
+                    name,
                     help: described(method_name, &help),
                     view: types.view(output, 0),
                     lists: types.lists(output),
@@ -588,6 +641,33 @@ mod tests {
         let force = stop.fields.iter().find(|f| f.name == "force").unwrap();
         assert_eq!(force.kind, Kind::Bool);
         assert!(methods.iter().any(|m| !m.help.is_empty()));
+    }
+
+    /// `MethodOptions` as the wire has them with `operation_tier` set to `value`.
+    fn options(value: u8) -> MethodOptions {
+        MethodOptions::decode_from_slice(&[0x88, 0xb5, 0x18, value]).unwrap()
+    }
+
+    #[test]
+    fn the_tier_is_read_from_the_method_option() {
+        assert_eq!(marked_tier(&options(1)), Some(Tier::Read));
+        assert_eq!(marked_tier(&options(2)), Some(Tier::Mutate));
+        assert_eq!(marked_tier(&options(3)), Some(Tier::Destructive));
+        assert_eq!(marked_tier(&options(0)), Some(Tier::Destructive));
+        assert_eq!(marked_tier(&options(9)), Some(Tier::Destructive));
+        assert_eq!(marked_tier(&MethodOptions::default()), None);
+    }
+
+    #[test]
+    fn an_operation_nothing_speaks_for_is_destructive() {
+        let listed = "ServerService/ListServers";
+        assert_eq!(tier(listed, None, false), Tier::Read);
+        assert_eq!(tier(listed, None, true), Tier::Destructive);
+        assert_eq!(tier(listed, Some(Tier::Mutate), true), Tier::Mutate);
+        assert_eq!(
+            tier("ServerService/NewThing", None, false),
+            Tier::Destructive
+        );
     }
 
     #[test]

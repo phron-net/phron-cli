@@ -143,12 +143,12 @@ fn summary(help: &str) -> String {
 
 fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandSpec {
     let mut spec = CommandSpec::new(leaf, summary(&method.help))
-        .with_view(view(&method, op.tier))
+        .with_view(view(&method))
         .with_long(method.help.clone())
         .with_system("phron")
         .no_auth(true)
-        .with_tier(op.tier)
-        .mutates(op.tier != Tier::Read)
+        .with_tier(method.tier)
+        .mutates(method.tier != Tier::Read)
         .handles_dry_run(true);
     // The fields typed as arguments first, in their order, then every other field as a flag.
     for name in op.args {
@@ -181,7 +181,7 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
                 .help("Restart it hard: power off at once, then on"),
         );
     }
-    if op.tier == Tier::Destructive {
+    if method.tier == Tier::Destructive {
         spec = spec.with_arg(
             Arg::new("yes")
                 .long("yes")
@@ -204,9 +204,9 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
 
 /// What a person is shown of the answer. A read shows its lists even when they are empty; a change also has what `--dry-run` shows and
 /// the reverse DNS name [`guard::show_reverse_dns`] reads.
-fn view(method: &Method, tier: Tier) -> Vec<TableColumn> {
+fn view(method: &Method) -> Vec<TableColumn> {
     let mut columns = method.view.clone();
-    if tier == Tier::Read {
+    if method.tier == Tier::Read {
         for column in &mut columns {
             if method.lists.contains(&column.field) {
                 column.hide_when_empty = false;
@@ -337,7 +337,7 @@ fn request_schema(method: &Method, op: Op) -> Value {
     json!({
         "title": op.rpc,
         "description": method.help,
-        "tier": op.tier.as_str(),
+        "tier": method.tier.as_str(),
         "type": "object",
         "properties": properties,
         "required": required,
@@ -434,7 +434,7 @@ async fn run(
         guard::check(op.rpc, &request)?;
     }
     let hard = op.rpc == guard::REBOOT && switch("force");
-    let preview_only = context.dry_run() && op.tier != Tier::Read && !show;
+    let preview_only = context.dry_run() && method.tier != Tier::Read && !show;
     // Refused before anything is sent: a change must not be made and then reported as failed.
     let cut = answer::Cut::of(&method, &context, preview_only || show)?;
     if preview_only {
@@ -450,7 +450,7 @@ async fn run(
         }
         return Ok(CommandResult::new(cut.apply(preview)?));
     }
-    if op.tier == Tier::Destructive && !switch("yes") {
+    if method.tier == Tier::Destructive && !switch("yes") {
         confirm(op.command)?;
     }
     // A Server may be typed by its name, wherever a request names one.

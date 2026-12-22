@@ -121,7 +121,7 @@ A tunnel closes after at most 12 hours, when the Server stops or is locked, and 
 
 ## How it is built
 
-Commands are read at startup from the API's description, `api/phron.binpb`, on [cli-engine](https://github.com/godaddy/cli-engine). To take a new API release, run `scripts/update-api.sh <tag>` and give each new operation a row in `src/ops.rs`; a test names any that is missing. Read the request's comments for a value that replaces or clears when left out, and guard it in `src/guard.rs`.
+Commands are read at startup from the API's description, `api/phron.binpb`, on [cli-engine](https://github.com/godaddy/cli-engine). To take a new API release, run `scripts/update-api.sh <tag>` and give each new operation a row in `src/ops.rs`; a test names any that is missing. Whether an operation reads, changes or destroys is the description's `operation_tier` option; a destructive one needs `--yes`, and so does one that says nothing. Read the request's comments for a value that replaces or clears when left out, and guard it in `src/guard.rs`.
 
 ## License
 

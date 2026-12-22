@@ -8,6 +8,7 @@ mod guard;
 mod ops;
 mod sessions;
 mod tunnel;
+mod unmarked;
 
 pub use answer::run;
 pub use client::{Api, Config};
