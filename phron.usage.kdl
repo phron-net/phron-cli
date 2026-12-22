@@ -523,8 +523,8 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
         long_help """
         A template is made from an OCI image (create) or from a Dockerfile of at most 64 KiB (build),
         with no build context: COPY and ADD of your files fail the build. Its settings are its class,
-        code (a user-space kernel, the default) or computer (a virtual machine with its own kernel), and
-        the size and idle timeout its Sandboxes start with. New Sandboxes start from the newest
+        code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not
+        available yet), and the size and idle timeout its Sandboxes start with. New Sandboxes start from the newest
         published version unless they name another. Deleting a template stops new Sandboxes from
         starting from it; the Sandboxes that run from it are not changed.
         """
@@ -549,7 +549,7 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
             flag "--image <ref>" help="The OCI image, such as ghcr.io/example/agent:1.4" required=#true
             flag "--vcpus <n>" help="Virtual CPUs of the Sandboxes that start from it" required=#true
             flag "--memory-gib <n>" help="Memory in GiB of the Sandboxes that start from it" required=#true
-            flag "--class <class>" help="code or computer" default="code" {
+            flag "--class <class>" help="code; computer is not available yet" default="code" {
                 choices "code" "computer"
             }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"
@@ -570,7 +570,7 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
             flag "--dockerfile <path>" help="The Dockerfile the image is built from, at most 64 KiB" required=#true
             flag "--vcpus <n>" help="Virtual CPUs of the Sandboxes that start from it" required=#true
             flag "--memory-gib <n>" help="Memory in GiB of the Sandboxes that start from it" required=#true
-            flag "--class <class>" help="code or computer" default="code" {
+            flag "--class <class>" help="code; computer is not available yet" default="code" {
                 choices "code" "computer"
             }
             flag "--idle-timeout <seconds>" help="Seconds without activity before those Sandboxes are paused; 600 when left out"

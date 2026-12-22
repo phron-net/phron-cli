@@ -99,7 +99,7 @@ type templateSizeFlags struct {
 }
 
 func addTemplateSizeFlags(fs *flag.FlagSet, f *templateSizeFlags) {
-	fs.StringVar(&f.class, "class", "code", "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)")
+	fs.StringVar(&f.class, "class", "code", "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)")
 	fs.IntVar(&f.vcpus, "vcpus", 0, "virtual CPUs of the Sandboxes that start from the template; required")
 	fs.IntVar(&f.memoryGiB, "memory-gib", 0, "memory in GiB of those Sandboxes; required")
 	fs.IntVar(&f.idle, "idle-timeout", 0, "seconds without activity before those Sandboxes are paused; the API's default of 600 when left out")
