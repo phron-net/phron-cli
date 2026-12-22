@@ -80,7 +80,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           mkdir assets
           gh release download "$GITHUB_REF_NAME" --dir assets
-          (cd assets && sha256sum phron_* > "$RUNNER_TEMP/phron_${version}_SHA256SUMS")
+          # The archives only: a rerun also downloads the checksum file of the run before.
+          (cd assets && sha256sum phron_*.tar.gz phron_*.zip > "$RUNNER_TEMP/phron_${version}_SHA256SUMS")
           # phron.net builds its command reference from this file of the latest release.
           sed "s/^version .*/version \"${version}\"/" phron.usage.kdl > "$RUNNER_TEMP/phron.usage.kdl"
           grep -q "^version \"${version}\"" "$RUNNER_TEMP/phron.usage.kdl"
