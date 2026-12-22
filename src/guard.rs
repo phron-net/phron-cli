@@ -11,7 +11,6 @@ use crate::client::{Api, error, usage};
 const SERVER_PTR: &str = "ServerService/SetServerIpv6ReverseDns";
 const IPV4_PTR: &str = "ServerService/SetIpv4AddressReverseDns";
 const LIMITS: &str = "WorkspaceService/SetWorkspaceLimits";
-const COSTS: &str = "WorkspaceService/ListWorkspaceCosts";
 pub const REBOOT: &str = "ServerService/RebootServer";
 
 /// The calls that replace a list: left out, the flag would empty it.
@@ -26,6 +25,20 @@ const REPLACES: &[(&str, &str, &str)] = &[
         "allowedAddresses",
         "give --allowed-addresses: it replaces the whole list ('' removes them all)",
     ),
+];
+
+/// The operations that answer a list in pages: the list's name and the largest page.
+const PAGED: &[(&str, &str, u32)] = &[
+    ("WorkspaceService/ListWorkspaceCosts", "workspaces", 1000),
+    ("SandboxService/ListSandboxes", "sandboxes", 200),
+    ("SandboxService/ListSandboxTemplates", "templates", 200),
+    (
+        "SandboxService/ListSandboxTemplateVersions",
+        "versions",
+        200,
+    ),
+    ("SandboxService/ListWorkspaceSecrets", "secrets", 200),
+    ("SandboxService/GetSandboxLogs", "lines", 1000),
 ];
 
 /// Whether `rpc` sets a reverse DNS name, which is shown when no name is given and removed only with `--remove`.
@@ -127,18 +140,25 @@ pub async fn complete(
 
 /// Whether `request` asks for a whole list that the API gives in pages.
 pub fn is_paged(rpc: &str, request: &Map<String, Value>) -> bool {
-    rpc == COSTS && !request.contains_key("pageSize") && !request.contains_key("pageToken")
+    PAGED.iter().any(|(operation, ..)| *operation == rpc)
+        && !request.contains_key("pageSize")
+        && !request.contains_key("pageToken")
 }
 
-/// Every page of the month's costs as one answer: the first page's figures and the Workspace lines of all.
+/// Every page of a list as one answer: the first page's figures and the lines of all.
 pub async fn all_pages(
     api: &Api,
     rpc: &str,
     mut request: Map<String, Value>,
 ) -> cli_engine::Result<Value> {
-    request.insert("pageSize".to_string(), json!(1000));
+    let (list, size) = PAGED
+        .iter()
+        .find(|(operation, ..)| *operation == rpc)
+        .map(|(_, list, size)| (*list, *size))
+        .ok_or_else(|| error("internal", format!("{rpc} does not come in pages")))?;
+    request.insert("pageSize".to_string(), json!(size));
     let mut answer = api.call(rpc, &Value::Object(request.clone())).await?;
-    let mut lines = answer["workspaces"].as_array().cloned().unwrap_or_default();
+    let mut lines = answer[list].as_array().cloned().unwrap_or_default();
     let mut seen = HashSet::new();
     let mut next = answer["nextPageToken"]
         .as_str()
@@ -153,7 +173,7 @@ pub async fn all_pages(
         }
         request.insert("pageToken".to_string(), Value::String(next));
         let page = api.call(rpc, &Value::Object(request.clone())).await?;
-        lines.extend(page["workspaces"].as_array().cloned().unwrap_or_default());
+        lines.extend(page[list].as_array().cloned().unwrap_or_default());
         next = page["nextPageToken"]
             .as_str()
             .unwrap_or_default()
@@ -161,7 +181,7 @@ pub async fn all_pages(
     }
     if let Some(object) = answer.as_object_mut() {
         object.remove("nextPageToken");
-        object.insert("workspaces".to_string(), Value::Array(lines));
+        object.insert(list.to_string(), Value::Array(lines));
     }
     Ok(answer)
 }

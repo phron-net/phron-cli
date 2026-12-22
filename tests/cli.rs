@@ -665,3 +665,313 @@ async fn a_sandbox_command_written_wrongly_reaches_no_api() {
     }
     assert!(server.received_requests().await.unwrap().is_empty());
 }
+
+/// The requests to one operation of the Sandbox service.
+async fn sent(server: &MockServer, method: &str) -> Vec<Value> {
+    let path = format!("/zonhoren.phron.v1.SandboxService/{method}");
+    calls(server)
+        .await
+        .into_iter()
+        .filter(|(to, _)| *to == path)
+        .map(|(_, body)| body)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_secrets_value_comes_from_a_file_and_is_never_printed() {
+    let (server, api) = server().await;
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), "Bearer s3cret\n").unwrap();
+    let path = file.path().to_str().unwrap();
+    let mut args = vec![
+        "sandbox",
+        "secret",
+        "create",
+        "TOKEN",
+        "--header",
+        "Authorization",
+    ];
+    args.extend(["--domain", "a.example", "--domain", "b.example"]);
+
+    let (code, out) = run(&api, &[&args[..], &["--value", "s3cret"]].concat()).await;
+    assert_eq!(code, 2, "{out}");
+    let (code, out) = run(&api, &args).await;
+    assert_eq!(code, 2, "{out}");
+    args.extend(["--value-file", path]);
+    let (code, out) = run(&api, &[&args[..], &["--dry-run"]].concat()).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("s3cret"), "{out}");
+    assert!(calls(&server).await.is_empty());
+
+    answer(
+        &server,
+        "SandboxService/CreateWorkspaceSecret",
+        200,
+        json!({}),
+    )
+    .await;
+    let (code, out) = run(&api, &args).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "CreateWorkspaceSecret").await[0];
+    assert_eq!(body["value"], "Bearer s3cret");
+    assert_eq!(body["headerName"], "Authorization");
+    assert_eq!(body["domains"], json!(["a.example", "b.example"]));
+    assert_eq!(body["requestId"].as_str().unwrap().len(), 36);
+}
+
+#[tokio::test]
+async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_path() {
+    let (server, api) = server().await;
+    answer(
+        &server,
+        "SandboxService/CreateSandboxTemplate",
+        200,
+        json!({}),
+    )
+    .await;
+    answer(
+        &server,
+        "SandboxService/BuildSandboxTemplate",
+        200,
+        json!({}),
+    )
+    .await;
+    answer(
+        &server,
+        "SandboxService/PublishSandboxTemplateVersion",
+        200,
+        json!({}),
+    )
+    .await;
+    let password = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(password.path(), "s3cret\n").unwrap();
+    let password = password.path().to_str().unwrap().to_string();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), "FROM debian\n").unwrap();
+    let dockerfile = file.path().to_str().unwrap().to_string();
+
+    let create = [
+        "sandbox",
+        "template",
+        "create",
+        "agent",
+        "--image",
+        "r.example/a:1",
+        "--vcpus",
+        "2",
+        "--memory-gib",
+        "4",
+        "--egress",
+        "deny",
+        "--registry-user",
+        "deploy",
+        "--registry-password-file",
+        &password,
+    ];
+    let (code, out) = run(&api, &[&create[..], &["--dry-run"]].concat()).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("s3cret"), "{out}");
+    let (code, out) = run(&api, &create).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "CreateSandboxTemplate").await[0];
+    assert_eq!(
+        body["settings"],
+        json!({"name": "agent", "class": "SANDBOX_CLASS_CODE", "defaultSize": {"vcpus": 2, "memoryGib": 4},
+            "defaultEgressPolicy": {"defaultAction": "EGRESS_ACTION_DENY"}})
+    );
+    assert_eq!(
+        body["image"],
+        json!({"image": "r.example/a:1", "credentials": {"username": "deploy", "password": "s3cret"}})
+    );
+
+    let build = [
+        "sandbox",
+        "template",
+        "build",
+        "agent",
+        "--dockerfile",
+        &dockerfile,
+        "--vcpus",
+        "1",
+        "--memory-gib",
+        "1",
+        "--class",
+        "computer",
+        "--idle-timeout",
+        "120",
+    ];
+    let (code, out) = run(&api, &build).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "BuildSandboxTemplate").await[0];
+    assert_eq!(body["dockerfile"], json!({"dockerfile": "FROM debian\n"}));
+    assert_eq!(body["settings"]["class"], "SANDBOX_CLASS_COMPUTER");
+    assert_eq!(body["settings"]["defaultIdleTimeoutSeconds"], 120);
+
+    let (code, out) = run(
+        &api,
+        &[
+            "sandbox",
+            "template",
+            "publish",
+            ID,
+            "--dockerfile",
+            &dockerfile,
+        ],
+    )
+    .await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "PublishSandboxTemplateVersion").await[0];
+    assert_eq!(body["templateId"], ID);
+    assert_eq!(body["dockerfile"], json!({"dockerfile": "FROM debian\n"}));
+    assert!(body.get("image").is_none(), "{body}");
+}
+
+#[tokio::test]
+async fn sandbox_flags_become_the_apis_request() {
+    let (server, api) = server().await;
+    for method in [
+        "CreateSandbox",
+        "ForkSandbox",
+        "SetSandboxEgressPolicy",
+        "SetSandboxPortAccess",
+        "ResumeSandbox",
+    ] {
+        answer(&server, &format!("SandboxService/{method}"), 200, json!({})).await;
+    }
+    for words in [
+        format!(
+            "sandbox create agent-1 --template {ID} --location fsn --vcpus 2 --memory-gib 4 --idle-timeout 60"
+        ),
+        format!("sandbox fork {ID}"),
+        format!(
+            "sandbox egress {ID} --default deny --rule allow=api.example.com,443 --rule deny=192.0.2.0/24"
+        ),
+        format!("sandbox port-access {ID} 8080 public"),
+        format!("sandbox resume {ID}"),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 0, "{words}: {out}");
+    }
+    let create = &sent(&server, "CreateSandbox").await[0];
+    assert_eq!(create["templateId"], ID);
+    assert_eq!(create["size"], json!({"vcpus": 2, "memoryGib": 4}));
+    assert_eq!(create["idleTimeoutSeconds"], 60);
+    assert_eq!(sent(&server, "ForkSandbox").await[0]["count"], 1);
+    assert_eq!(
+        sent(&server, "SetSandboxEgressPolicy").await[0]["policy"],
+        json!({"defaultAction": "EGRESS_ACTION_DENY", "rules": [
+            {"action": "EGRESS_ACTION_ALLOW", "domain": "api.example.com", "portFrom": 443, "portTo": 443},
+            {"action": "EGRESS_ACTION_DENY", "cidr": "192.0.2.0/24"},
+        ]})
+    );
+    assert_eq!(
+        sent(&server, "SetSandboxPortAccess").await[0],
+        json!({"sandboxId": ID, "port": 8080, "access": "PORT_ACCESS_PUBLIC"})
+    );
+    assert_eq!(
+        sent(&server, "ResumeSandbox").await[0],
+        json!({"sandboxId": ID})
+    );
+}
+
+#[tokio::test]
+async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
+    let (server, api) = server().await;
+    for words in [
+        "sandbox create a --location fsn".to_string(),
+        format!("sandbox create a --template {ID} --location fsn --vcpus 2"),
+        format!("sandbox fork {ID} --count 21"),
+        format!("sandbox timeouts {ID} --yes"),
+        format!("sandbox timeouts {ID} --idle-timeout 60"),
+        format!("sandbox delete {ID}"),
+        format!("sandbox egress {ID}"),
+        format!("sandbox egress {ID} --default deny --rule allow"),
+        format!("sandbox port-access {ID} 70000 public"),
+        format!("sandbox metrics {ID} --since soon"),
+        format!("sandbox stable-name {ID} my-agent"),
+        format!("sandbox stable-name {ID} my-agent --auth api-key --rotate-token"),
+        format!("sandbox template publish {ID}"),
+        format!("sandbox template publish {ID} --image a --dockerfile b"),
+        "sandbox template build a --vcpus 1 --memory-gib 1".to_string(),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 2, "{words}: {out}");
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_paged_sandbox_list_is_read_to_its_end() {
+    let (server, api) = server().await;
+    for (token, body) in [
+        (
+            None,
+            json!({"sandboxes": [{"name": "one"}], "nextPageToken": "p2"}),
+        ),
+        (Some("p2"), json!({"sandboxes": [{"name": "two"}]})),
+    ] {
+        let mut request = json!({"pageSize": 200});
+        if let Some(token) = token {
+            request["pageToken"] = json!(token);
+        }
+        Mock::given(method("POST"))
+            .and(path("/zonhoren.phron.v1.SandboxService/ListSandboxes"))
+            .and(body_json(request))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let (code, out) = run(&api, &["sandbox", "list"]).await;
+    assert_eq!(code, 0, "{out}");
+    let out: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        out["data"]["sandboxes"],
+        json!([{"name": "one"}, {"name": "two"}])
+    );
+}
+
+#[tokio::test]
+async fn metrics_since_asks_for_that_window() {
+    let (server, api) = server().await;
+    answer(&server, "SandboxService/GetSandboxMetrics", 200, json!({})).await;
+    let (code, out) = run(&api, &["sandbox", "metrics", ID, "--since", "24h"]).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "GetSandboxMetrics").await[0];
+    let at = |name: &str| humantime::parse_rfc3339(body[name].as_str().unwrap()).unwrap();
+    assert_eq!(
+        at("end").duration_since(at("start")).unwrap(),
+        Duration::from_secs(24 * 3600)
+    );
+}
+
+#[tokio::test]
+async fn a_person_reads_a_build_log_as_it_is() {
+    let (server, api) = server().await;
+    let log = "step 1/2 : FROM debian\nstep 2/2 : RUN a-rather-long-command --with many --flags --that --would --not --fit --in --a --table --cell\n";
+    let body = json!({"state": "SANDBOX_TEMPLATE_VERSION_STATE_PUBLISHED", "log": log});
+    answer(
+        &server,
+        "SandboxService/GetSandboxTemplateBuildLog",
+        200,
+        body,
+    )
+    .await;
+    let args = ["sandbox", "template", "build-log", ID];
+    let (code, shown) = run_as(&api, &args, "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert_eq!(shown.trim_end(), log.trim_end());
+}
+
+#[tokio::test]
+async fn a_sandbox_command_says_what_it_takes() {
+    let (_server, api) = server().await;
+    let (code, out) = run(&api, &["sandbox", "secret", "create", "--schema"]).await;
+    assert_eq!(code, 0, "{out}");
+    for typed in ["--value-file", "--header", "--domain"] {
+        assert!(out.contains(typed), "{typed}: {out}");
+    }
+    assert!(!out.contains("\"--value\""), "{out}");
+}

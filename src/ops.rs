@@ -27,6 +27,8 @@ const FILE_SYSTEM: &[&str] = &["file_system_id"];
 const BALANCER: &[&str] = &["load_balancer_id"];
 const KEY: &[&str] = &["key_id"];
 const WORKSPACE: &[&str] = &["workspace_id"];
+const SANDBOX: &[&str] = &["sandbox_id"];
+const TEMPLATE: &[&str] = &["template_id"];
 const NAME: &[&str] = &["name"];
 const NONE: &[&str] = &[];
 
@@ -140,6 +142,34 @@ pub const OPS: &[Op] = &[
     op("WorkspaceService/DeleteWorkspace", "workspace delete", WORKSPACE),
     op("WorkspaceService/GetWorkspaceCost", "cost workspace", WORKSPACE),
     op("WorkspaceService/ListWorkspaceCosts", "cost month", &["month"]),
+
+    op("SandboxService/ListSandboxes", "sandbox list", NONE),
+    op("SandboxService/GetSandbox", "sandbox get", SANDBOX),
+    op("SandboxService/CreateSandbox", "sandbox create", NAME),
+    op("SandboxService/PauseSandbox", "sandbox pause", SANDBOX),
+    op("SandboxService/ResumeSandbox", "sandbox resume", SANDBOX),
+    op("SandboxService/ForkSandbox", "sandbox fork", SANDBOX),
+    op("SandboxService/DeleteSandbox", "sandbox delete", SANDBOX),
+    op("SandboxService/SetSandboxTimeouts", "sandbox timeouts", SANDBOX),
+    op("SandboxService/ListSandboxPorts", "sandbox ports", SANDBOX),
+    op("SandboxService/SetSandboxPortAccess", "sandbox port-access", &["sandbox_id", "port", "access"]),
+    op("SandboxService/RotateSandboxAccessToken", "sandbox rotate-token", SANDBOX),
+    op("SandboxService/GetSandboxLogs", "sandbox logs", SANDBOX),
+    op("SandboxService/GetSandboxQuota", "sandbox quota", NONE),
+    op("SandboxService/GetSandboxMetrics", "sandbox metrics", SANDBOX),
+    op("SandboxService/SetSandboxStableName", "sandbox stable-name", &["sandbox_id", "name"]),
+    op("SandboxService/SetSandboxEgressPolicy", "sandbox egress", SANDBOX),
+    op("SandboxService/ListWorkspaceSecrets", "sandbox secret list", NONE),
+    op("SandboxService/CreateWorkspaceSecret", "sandbox secret create", NAME),
+    op("SandboxService/DeleteWorkspaceSecret", "sandbox secret delete", &["secret_id"]),
+    op("SandboxService/ListSandboxTemplates", "sandbox template list", NONE),
+    op("SandboxService/GetSandboxTemplate", "sandbox template get", TEMPLATE),
+    op("SandboxService/CreateSandboxTemplate", "sandbox template create", NONE),
+    op("SandboxService/BuildSandboxTemplate", "sandbox template build", NONE),
+    op("SandboxService/PublishSandboxTemplateVersion", "sandbox template publish", TEMPLATE),
+    op("SandboxService/ListSandboxTemplateVersions", "sandbox template versions", TEMPLATE),
+    op("SandboxService/GetSandboxTemplateBuildLog", "sandbox template build-log", &["version_id"]),
+    op("SandboxService/DeleteSandboxTemplate", "sandbox template delete", TEMPLATE),
 ];
 
 /// The one line each command group shows in help.
@@ -168,8 +198,12 @@ pub fn group_help(path: &str) -> &'static str {
         "storage key" => "Access keys",
         "workspace" => "Workspaces",
         "cost" => "What Workspaces cost",
-        "sandbox" => "Sandboxes: run commands, work with files and connect with SSH",
+        "sandbox" => {
+            "Sandboxes: create, pause and delete them, run commands, work with files and connect with SSH"
+        }
         "sandbox files" => "A Sandbox's files",
+        "sandbox secret" => "Workspace secrets that Sandboxes send as headers",
+        "sandbox template" => "Sandbox Templates: what Sandboxes start from",
         _ => "",
     }
 }

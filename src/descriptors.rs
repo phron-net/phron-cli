@@ -12,8 +12,6 @@ use buffa_descriptor::generated::descriptor::{
 use cli_engine::{Alignment, TableColumn, Tier};
 use serde_json::{Map, Value, json};
 
-use crate::unmarked;
-
 const DESCRIPTORS: &[u8] = include_bytes!("../api/phron.binpb");
 
 /// The protobuf package of the public API.
@@ -112,38 +110,10 @@ fn marked_tier(options: &MethodOptions) -> Option<Tier> {
         })
 }
 
-/// The tier of the operation `rpc`. In a description that says tiers, one it says nothing about is destructive; so is one that
-/// neither a description without tiers nor [`unmarked`] says anything about.
-fn tier(rpc: &str, mark: Option<Tier>, description_is_marked: bool) -> Tier {
-    match mark {
-        Some(tier) => tier,
-        None if description_is_marked => Tier::Destructive,
-        None if unmarked::READ.contains(&rpc) => Tier::Read,
-        None if unmarked::CHANGE.contains(&rpc) => Tier::Mutate,
-        None => Tier::Destructive,
-    }
-}
-
-fn says_tiers(set: &FileDescriptorSet) -> bool {
-    set.file
-        .iter()
-        .filter(|file| file.package.as_deref() == Some(PACKAGE))
-        .flat_map(|file| &file.service)
-        .flat_map(|service| &service.method)
-        .any(|method| marked_tier(&method.options).is_some())
-}
-
-/// Whether the embedded description says any operation's tier.
-#[cfg(test)]
-pub fn description_is_marked() -> Result<bool, String> {
-    Ok(says_tiers(&descriptor_set()?))
-}
-
 /// Every operation of the public API.
 pub fn methods() -> Result<Vec<Method>, String> {
     let set = descriptor_set()?;
     let types = Types::of(&set);
-    let description_is_marked = says_tiers(&set);
     let mut methods = Vec::new();
     for file in &set.file {
         if file.package.as_deref() != Some(PACKAGE) {
@@ -169,7 +139,8 @@ pub fn methods() -> Result<Vec<Method>, String> {
                 );
                 let name = format!("{service_name}/{method_name}");
                 methods.push(Method {
-                    tier: tier(&name, marked_tier(&method.options), description_is_marked),
+                    // An operation the description says nothing about is destructive.
+                    tier: marked_tier(&method.options).unwrap_or(Tier::Destructive),
                     name,
                     help: described(method_name, &help),
                     view: types.view(output, 0),
@@ -394,7 +365,14 @@ impl<'a> Types<'a> {
                     .hide_when_empty(true)
                     .essential(matches!(
                         described.name.as_str(),
-                        "id" | "name" | "address" | "amount" | "currency"
+                        "id" | "name"
+                            | "address"
+                            | "amount"
+                            | "currency"
+                            | "url"
+                            | "access_token"
+                            | "stable_name_token"
+                            | "text"
                     ));
                 if matches!(
                     described.kind,
@@ -659,15 +637,17 @@ mod tests {
     }
 
     #[test]
-    fn an_operation_nothing_speaks_for_is_destructive() {
-        let listed = "ServerService/ListServers";
-        assert_eq!(tier(listed, None, false), Tier::Read);
-        assert_eq!(tier(listed, None, true), Tier::Destructive);
-        assert_eq!(tier(listed, Some(Tier::Mutate), true), Tier::Mutate);
-        assert_eq!(
-            tier("ServerService/NewThing", None, false),
-            Tier::Destructive
-        );
+    fn every_operation_says_its_tier() {
+        let set = descriptor_set().unwrap();
+        for file in set
+            .file
+            .iter()
+            .filter(|f| f.package.as_deref() == Some(PACKAGE))
+        {
+            for method in file.service.iter().flat_map(|service| &service.method) {
+                assert!(marked_tier(&method.options).is_some(), "{:?}", method.name);
+            }
+        }
     }
 
     #[test]

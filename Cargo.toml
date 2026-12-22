@@ -20,6 +20,8 @@ cli-engine = "0.10.10"
 crossterm = "0.29"
 futures-util = { version = "0.3", features = ["sink"] }
 http = "1"
+# The times and time spans of `sandbox metrics --since`.
+humantime = "2"
 hyper-util = { version = "0.1", features = ["client-proxy"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls", "stream"] }

@@ -27,7 +27,7 @@ Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wr
     location          Server locations
     os                Operating systems
     private-network   Private networks
-    sandbox           Sandboxes: run commands, work with files and connect with SSH
+    sandbox           Sandboxes: create, pause and delete them, run commands, work with files and connect with SSH
     server            Servers: create, power, resize, back up and delete
     ssh-key           SSH keys
     storage           Object Storage
@@ -864,7 +864,7 @@ settings from the guest, where cloud-init configured it.
         arg <SERVER_ID> help=""
     }
 }
-cmd sandbox help="Sandboxes: run commands, work with files and connect with SSH" {
+cmd sandbox help="Sandboxes: create, pause and delete them, run commands, work with files and connect with SSH" {
     cmd files help="A Sandbox's files" {
         cmd ls help="List a directory in a Sandbox" {
             flag --depth help="How many levels to list, 1 to 16; 1 lists the directory's own entries" default="1" {
@@ -925,6 +925,541 @@ cmd sandbox help="Sandboxes: run commands, work with files and connect with SSH"
             arg <ID> help="The Sandbox's ID"
             arg <PATH> help="The directory, in the Sandbox"
         }
+    }
+    cmd secret help="Workspace secrets that Sandboxes send as headers" {
+        cmd list help="Lists a Workspace's secrets, one page at a time: the live ones, and the deleted ones with include_deleted" {
+            long_help #"""
+Lists a Workspace's secrets, one page at a time: the live
+ones, and the deleted ones with include_deleted. Values are never listed.
+"""#
+            flag "--workspace-id --workspace" help="" {
+                arg <workspace-id>
+            }
+            flag --include-deleted help="Include the deleted secrets. Off by default."
+            flag --page-size help="The secrets one page carries: 50 when unset, 200 at most." {
+                arg <page-size>
+            }
+            flag --page-token help="The next_page_token of the previous page; empty for the first page." {
+                arg <page-token>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+        }
+        cmd create help="Stores a value that Phron adds as a header to requests from the Workspace's Sandboxes to the domains the secret names" {
+            long_help #"""
+Stores a value that Phron adds as a header to requests
+from the Workspace's Sandboxes to the domains the secret names. The value
+travels only over HTTPS, and no Sandbox ever sees it: it is not in the
+Sandbox's environment, files or memory. The value is write-only: no call
+returns it again. A repeat with the same request_id returns the secret the
+first attempt made. ALREADY_EXISTS when the Workspace already has a live
+secret of that name.
+"""#
+            flag "--workspace-id --workspace" help="" {
+                arg <workspace-id>
+            }
+            flag --header help="The header the value is sent in, such as Authorization. 1 to 64 letters, digits and hyphens." required=#true {
+                arg <header>
+            }
+            flag --domain help="1 to 20 domains, as WorkspaceSecret.domains. Not api.phron.net, nor a wildcard over it: Phron's LLM API is reached by the platform's own rule (see SandboxEgressPolicy). Not a host that an allow rule of a Sandbox in the Workspace names: the Sandbox's egress policy would then name it twice, and the create is refused with the Sandbox's name." required=#true var=#true {
+                arg <domain>
+            }
+            flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
+                arg <request-id>
+            }
+            flag --value-file help="A file holding the whole header value, such as Bearer <token>; - reads standard input" required=#true {
+                arg <PATH>
+            }
+            arg <NAME> help="1 to 64 letters, digits and underscores, not starting with a digit."
+        }
+        cmd delete help="Deletes a secret" {
+            long_help #"""
+Deletes a secret. Its value is destroyed at once, and no
+request a Sandbox sends after the delete receives it. Idempotent.
+"""#
+            flag --yes help="Do it without asking"
+            arg <SECRET_ID> help=""
+        }
+    }
+    cmd template help="Sandbox Templates: what Sandboxes start from" {
+        cmd list help="Lists the ready templates and the Workspace's own, newest first, one page at a time: page_size templates at most (50 when unset, 200 at most), and next_page_token continues the list until it is empty" {
+            long_help #"""
+Lists the ready templates and the Workspace's own, newest
+first, one page at a time: page_size templates at most (50 when unset, 200 at
+most), and next_page_token continues the list until it is empty. Deleted
+templates are listed only with include_deleted.
+"""#
+            flag --include-deleted help="Include the deleted templates of the Workspace. Off by default."
+            flag "--workspace-id --workspace" help="The Workspace whose own templates to list, with the ready ones. Empty means the Organization's default Workspace." {
+                arg <workspace-id>
+            }
+            flag --page-size help="The templates one page carries: 50 when unset, 200 at most." {
+                arg <page-size>
+            }
+            flag --page-token help="The next_page_token of the previous page; empty for the first page." {
+                arg <page-token>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+        }
+        cmd get help="Reads one template: a ready template of Phron, or one of the Workspace's own" {
+            long_help #"""
+Reads one template: a ready template of Phron, or one of
+the Workspace's own.
+"""#
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <TEMPLATE_ID> help=""
+        }
+        cmd create help="Creates a Sandbox Template from an OCI image and publishes its first version" {
+            long_help #"""
+Creates a Sandbox Template from an OCI image and
+publishes its first version. The version boots once into a snapshot, and
+Sandboxes start from it; the version is PUBLISHED when they can start. An
+image that cannot be pulled leaves the version FAILED, with the reason.
+Pull credentials are stored encrypted and never returned.
+
+A repeat with the same request_id and fields returns the template the first
+attempt made. The same request_id with other fields is ALREADY_EXISTS, and so
+is a name the Workspace already uses for a template that is not deleted.
+INVALID_ARGUMENT when the size is outside the rules.
+"""#
+            flag "--workspace-id --workspace" help="The Workspace that will own the template. Empty means the Organization's default Workspace." {
+                arg <workspace-id>
+            }
+            flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
+                arg <request-id>
+            }
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)" {
+                arg <class> {
+                    choices code computer
+                }
+            }
+            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template" required=#true {
+                arg <N>
+            }
+            flag --memory-gib help="Memory in GiB of those Sandboxes" required=#true {
+                arg <N>
+            }
+            flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
+                arg <SECONDS>
+            }
+            flag --egress help="What outgoing connections of those Sandboxes do by default; allow when left out" {
+                arg <egress> {
+                    choices allow deny
+                }
+            }
+            flag --image help="The OCI image the version boots from, such as ghcr.io/example/agent:1.4" required=#true {
+                arg <REF>
+            }
+            flag --registry-user help="The user that pulls a private image" {
+                arg <USER>
+            }
+            flag --registry-password-file help="A file holding the pull password; - reads standard input" {
+                arg <PATH>
+            }
+            arg <NAME> help="The template's name, 1 to 63 characters"
+        }
+        cmd build help="Creates a Sandbox Template from a Dockerfile: the image is built into the Workspace's own image registry, and the build becomes the template's first version" {
+            long_help #"""
+Creates a Sandbox Template from a Dockerfile: the image
+is built into the Workspace's own image registry, and the build becomes the
+template's first version. A failed build leaves the version FAILED, and its
+log is at GetSandboxTemplateBuildLog. A build has no build context: COPY and
+ADD of files from the caller fail the build, and the log says why.
+Requests repeat and conflict as in CreateSandboxTemplate.
+"""#
+            flag "--workspace-id --workspace" help="The Workspace that will own the template. Empty means the Organization's default Workspace." {
+                arg <workspace-id>
+            }
+            flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
+                arg <request-id>
+            }
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)" {
+                arg <class> {
+                    choices code computer
+                }
+            }
+            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template" required=#true {
+                arg <N>
+            }
+            flag --memory-gib help="Memory in GiB of those Sandboxes" required=#true {
+                arg <N>
+            }
+            flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
+                arg <SECONDS>
+            }
+            flag --egress help="What outgoing connections of those Sandboxes do by default; allow when left out" {
+                arg <egress> {
+                    choices allow deny
+                }
+            }
+            flag --dockerfile help="The Dockerfile the image is built from, at most 64 KiB, with no build context" required=#true {
+                arg <PATH>
+            }
+            arg <NAME> help="The template's name, 1 to 63 characters"
+        }
+        cmd publish help="Adds a version to one of the Workspace's own templates, from an image or from a Dockerfile" {
+            long_help #"""
+Adds a version to one of the Workspace's own
+templates, from an image or from a Dockerfile. Sandboxes that run an older
+version are not changed. New Sandboxes start from the newest PUBLISHED
+version unless they name another. FAILED_PRECONDITION while the template is
+deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
+"""#
+            flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
+                arg <request-id>
+            }
+            flag --image help="The OCI image the version boots from, such as ghcr.io/example/agent:1.4" {
+                arg <REF>
+            }
+            flag --dockerfile help="The Dockerfile the image is built from, at most 64 KiB, with no build context" {
+                arg <PATH>
+            }
+            flag --registry-user help="The user that pulls a private image" {
+                arg <USER>
+            }
+            flag --registry-password-file help="A file holding the pull password; - reads standard input" {
+                arg <PATH>
+            }
+            arg <TEMPLATE_ID> help="The template (its id). A ready template is PERMISSION_DENIED."
+        }
+        cmd versions help="Lists a template's versions, newest first, one page at a time, as ListSandboxTemplates does" {
+            long_help #"""
+Lists a template's versions, newest first, one
+page at a time, as ListSandboxTemplates does.
+"""#
+            flag --page-size help="The versions one page carries: 50 when unset, 200 at most." {
+                arg <page-size>
+            }
+            flag --page-token help="The next_page_token of the previous page; empty for the first page." {
+                arg <page-token>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <TEMPLATE_ID> help=""
+        }
+        cmd build-log help="Reads the state and the log of a version's build" {
+            long_help #"""
+Reads the state and the log of a version's build.
+The log is kept with the build and cut at 1 MiB; truncated says so. A version
+made from an image has no build, so its log is empty. A ready template's log
+is PERMISSION_DENIED.
+"""#
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <VERSION_ID> help="The version whose build to read."
+        }
+        cmd delete help="Deletes one of the Workspace's own templates" {
+            long_help #"""
+Deletes one of the Workspace's own templates. No Sandbox
+can start from it afterwards. The Sandboxes that run from it are not changed,
+and the template's record is kept, with deleted_at set. Idempotent.
+PERMISSION_DENIED for a ready template.
+"""#
+            flag --yes help="Do it without asking"
+            arg <TEMPLATE_ID> help=""
+        }
+    }
+    cmd list help="Lists the Organization's Sandboxes, newest first, one page at a time: page_size Sandboxes at most (50 when unset, 200 at most), and next_page_token continues the list until it is empty" {
+        long_help #"""
+Lists the Organization's Sandboxes, newest first, one page at a
+time: page_size Sandboxes at most (50 when unset, 200 at most), and
+next_page_token continues the list until it is empty.
+"""#
+        flag --include-deleted help="Include Sandboxes in state DELETED. Off by default."
+        flag "--workspace-id --workspace" help="Only this Workspace's Sandboxes; empty means every Workspace of the Organization. A Workspace of another Organization answers NOT_FOUND." {
+            arg <workspace-id>
+        }
+        flag --page-size help="The Sandboxes one page carries: 50 when unset, 200 at most. A larger number is INVALID_ARGUMENT." {
+            arg <page-size>
+        }
+        flag --page-token help="The next_page_token of the previous page; empty for the first page. A page_token that is not from this call is INVALID_ARGUMENT." {
+            arg <page-token>
+        }
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+    }
+    cmd get help="Reads one Sandbox" {
+        long_help "Reads one Sandbox."
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd create help="Starts a Sandbox from a Sandbox Template in a Location" {
+        long_help #"""
+Starts a Sandbox from a Sandbox Template in a Location. It
+returns the Sandbox in state CREATING; it is RUNNING once it accepts commands.
+It starts from the template's newest PUBLISHED version unless template_version
+names another. Its idle timeout, lifetime and paused retention are the
+defaults named on their fields unless the request sets them, and each value the
+request sets is checked as SetSandboxTimeouts checks it. A Sandbox starts with
+the template's egress policy unless the request names one.
+
+A create that would take the Workspace over one of its quotas is refused with
+RESOURCE_EXHAUSTED, and the message names the quota. FAILED_PRECONDITION when
+the balance is not positive, when the Organization's account setup is not
+complete, or when the Workspace is suspended (the message says which), and
+when the template has no PUBLISHED version yet.
+
+A retry with the same request_id, Workspace and fields returns the Sandbox the
+first attempt made, and creates nothing new. The same request_id with other
+fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
+"""#
+        flag --template help="The Sandbox Template to start from (its id). Required. A ready template of Phron, or one of the Workspace's own. INVALID_ARGUMENT when it is not readable by the Workspace." required=#true {
+            arg <template>
+        }
+        flag --location help="The Location (Location.id) to run in. Required, for good." required=#true {
+            arg <location>
+        }
+        flag "--workspace-id --workspace" help="The Workspace (its id) the new Sandbox belongs to, for good. Empty means the Organization's default Workspace. A Workspace of another Organization answers NOT_FOUND." {
+            arg <workspace-id>
+        }
+        flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry, so a retry cannot create a second Sandbox. Required. Unique per Organization, across its Workspaces: a request_id that any earlier create of the Organization used is ALREADY_EXISTS unless the call is the same retry (same Workspace, same fields)." {
+            arg <request-id>
+        }
+        flag --idle-timeout help="Seconds without activity after which the Sandbox is paused. Within the range SetSandboxTimeouts allows. Absent uses the template's default. A value outside the range is INVALID_ARGUMENT and the message gives the range." {
+            arg <idle-timeout>
+        }
+        flag --max-lifetime help="The maximum lifetime in seconds, from 60 to 31536000, counted from creation. Absent or 0 means none. A value outside the range is INVALID_ARGUMENT." {
+            arg <max-lifetime>
+        }
+        flag --paused-retention help="Seconds a paused Sandbox is kept, from 3600 to 31536000, or 0 to keep it until it is deleted. Absent uses 2592000 (30 days). A value outside the range is INVALID_ARGUMENT." {
+            arg <paused-retention>
+        }
+        flag --template-version help="The version to start from, by its number. Absent uses the newest PUBLISHED version. A version that is not PUBLISHED is FAILED_PRECONDITION, and a number the template has no version for is INVALID_ARGUMENT. A retry with another version than the first attempt is ALREADY_EXISTS, as for any other field." {
+            arg <template-version>
+        }
+        flag --egress-policy help="The Sandbox's starting egress policy, checked as SetSandboxEgressPolicy checks it. Leave it out to start from the template's. See SandboxEgressPolicy. JSON with: defaultAction, rules (--schema describes them)" {
+            arg <JSON>
+        }
+        flag --vcpus help="Virtual CPUs; with --memory-gib, instead of the template's size" {
+            arg <N>
+        }
+        flag --memory-gib help="Memory in GiB; with --vcpus, instead of the template's size" {
+            arg <N>
+        }
+        arg <NAME> help="The customer's name for the Sandbox, 1 to 63 characters."
+    }
+    cmd pause help="Pauses a running Sandbox with its memory, processes and files kept" {
+        long_help #"""
+Pauses a running Sandbox with its memory, processes and files
+kept. Connections to it end: a command, a terminal, an SSH session, a
+WebSocket or an event stream on a preview URL. It is billed for its kept state
+only, from the moment it is PAUSED. Idempotent for a Sandbox that is already
+PAUSED. FAILED_PRECONDITION while it is creating, deleting, quarantined or
+deleted.
+"""#
+        arg <SANDBOX_ID> help=""
+    }
+    cmd resume help="Resumes a paused Sandbox with its memory, processes and files as they were" {
+        long_help #"""
+Resumes a paused Sandbox with its memory, processes and files as
+they were. A request to one of its URLs resumes it too, when its state allows
+(see the URLs above). The size is fixed at creation, because the kept memory
+belongs to it.
+
+RESOURCE_EXHAUSTED when the Location has no room for the Sandbox, or when the
+Workspace's quota would be passed, and the message names which. The Sandbox stays
+paused. FAILED_PRECONDITION while the balance is not positive (the message says to
+add credit), and while the Sandbox is quarantined or deleted. INVALID_ARGUMENT
+when its idle timeout is outside the range SetSandboxTimeouts allows. When the room
+is taken between this answer and the start, the Sandbox stays PAUSED with the
+reason LOCATION_FULL. Idempotent for a Sandbox that is RUNNING.
+"""#
+        arg <SANDBOX_ID> help=""
+    }
+    cmd fork help="Copies a Sandbox into count new Sandboxes, from 1 to 20, that each continue from the source's memory, processes and files" {
+        long_help #"""
+Copies a Sandbox into count new Sandboxes, from 1 to 20, that each
+continue from the source's memory, processes and files. The source is paused
+for the copy and resumed afterwards if it was running. Every copy is a Sandbox
+of its own, with its own id, URLs and bill. A copy starts with the source's
+version, size, timeouts, egress policy and port settings. It has no
+stable name, because names are unique: SetSandboxStableName gives a copy one.
+
+The copies are admitted against the Workspace's quota together: if they do not
+all fit, none is created, and the call is RESOURCE_EXHAUSTED with the quota
+named. FAILED_PRECONDITION while the source is creating, deleting, quarantined
+or deleted. A repeat with the same request_id, source and count returns the
+same Sandboxes; the same request_id with another source or count is
+ALREADY_EXISTS.
+"""#
+        flag --count help="The number of copies, from 1 to 20." {
+            arg <count>
+        }
+        flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
+            arg <request-id>
+        }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd delete help="Deletes a Sandbox and its state, for good" {
+        long_help #"""
+Deletes a Sandbox and its state, for good. Billing for it stops
+when it is gone. The response carries the Sandbox in state DELETING; deleting
+a Sandbox that is already DELETING or DELETED answers the Sandbox as it is, so
+the call is idempotent. A quarantined Sandbox is read-only to its customer, so
+its delete is FAILED_PRECONDITION until Phron releases it.
+"""#
+        flag --yes help="Do it without asking"
+        arg <SANDBOX_ID> help=""
+    }
+    cmd timeouts help="Sets a Sandbox's idle timeout, maximum lifetime and paused retention, and applies them at once" {
+        long_help #"""
+Sets a Sandbox's idle timeout, maximum lifetime and paused
+retention, and applies them at once. A Sandbox is paused after it has been idle
+for its idle timeout, 1 to 1440 minutes. The maximum lifetime is 1 minute to 365
+days, counted from creation; 0 removes it. Paused retention is 1 hour to 365 days,
+counted from the pause; 0 keeps a paused Sandbox until you delete it. A value
+outside its range is INVALID_ARGUMENT and the message gives the range. A lifetime
+that has already passed deletes the Sandbox.
+"""#
+        flag --idle-timeout help="Absent keeps the current idle timeout." {
+            arg <idle-timeout>
+        }
+        flag --max-lifetime help="Absent keeps the current lifetime. 0 removes it." {
+            arg <max-lifetime>
+        }
+        flag --paused-retention help="Absent keeps the current paused retention. 0 keeps a paused Sandbox until it is deleted." {
+            arg <paused-retention>
+        }
+        flag --yes help="Do it without asking"
+        arg <SANDBOX_ID> help=""
+    }
+    cmd ports help="Lists the ports the caller has set on a Sandbox, with their access and URLs" {
+        long_help #"""
+Lists the ports the caller has set on a Sandbox, with their
+access and URLs. A port not in the list is PRIVATE. The access_token is set for
+a caller whose Role may act on the Sandbox, and empty for a read-only caller.
+"""#
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd port-access help="Makes a port PUBLIC (no token needed to reach it) or PRIVATE (the access token is needed)" {
+        long_help #"""
+Makes a port PUBLIC (no token needed to reach it) or
+PRIVATE (the access token is needed). Ports 80 and 49983 belong to the Sandbox
+itself and are INVALID_ARGUMENT, as is a port outside 1 to 65535.
+"""#
+        arg <SANDBOX_ID> help=""
+        arg <PORT> help=""
+        arg <ACCESS> help="" {
+            choices private public
+        }
+    }
+    cmd rotate-token help="Makes a new access token for a Sandbox and returns it" {
+        long_help #"""
+Makes a new access token for a Sandbox and returns it.
+The old token stops working at once, for every private port, the Sandbox's own
+services and a BEARER_TOKEN stable name.
+"""#
+        arg <SANDBOX_ID> help=""
+    }
+    cmd logs help="Reads a Sandbox's output, oldest line first, one page at a time" {
+        long_help #"""
+Reads a Sandbox's output, oldest line first, one page at a time.
+The stream filters the lines: STDOUT and STDERR come from the Sandbox's main
+process, and PLATFORM holds what Phron wrote about the Sandbox, such as a
+blocked connection. A line is kept for 14 days after it was written. A deleted
+Sandbox's lines are kept for the same 14 days.
+"""#
+        flag --stream help="The stream to read. Empty reads every stream." {
+            arg <stream> {
+                choices stdout stderr platform
+            }
+        }
+        flag --page-size help="The lines one page carries: 100 when unset, 1000 at most." {
+            arg <page-size>
+        }
+        flag --page-token help="The next_page_token of the previous page; empty for the first page, which holds the oldest lines." {
+            arg <page-token>
+        }
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd quota help="Reads a Workspace's Sandbox limits and what it uses against them" {
+        long_help #"""
+Reads a Workspace's Sandbox limits and what it uses against
+them. The limits depend on the Organization's standing: New or Standard. A New
+Organization has lower limits until Phron moves it to Standard.
+"""#
+        flag "--workspace-id --workspace" help="" {
+            arg <workspace-id>
+        }
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+    }
+    cmd metrics help="Reads a Sandbox's CPU and memory use, one point per minute, from start up to end" {
+        long_help #"""
+Reads a Sandbox's CPU and memory use, one point per
+minute, from start up to end. Without a start it covers the last hour. The
+window is at most 7 days; a window that is empty or longer is INVALID_ARGUMENT.
+Points are kept for 14 days after they were taken, and a deleted Sandbox's
+points for the same 14 days, as its logs are. The network fields are not
+measured yet: network_measured is false on every point.
+"""#
+        flag --start help="The start of the window. Absent means one hour before end." {
+            arg <start>
+        }
+        flag --end help="The end of the window. Absent means now." {
+            arg <end>
+        }
+        flag --since help="How far back to read, such as 30m or 24h, instead of --start and --end" {
+            arg <DURATION>
+        }
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd stable-name help="Gives a Sandbox its stable name, and sets how a request to that name is checked: BEARER_TOKEN (the name's own token) or API_KEY (a Phron API Key of the Organization, with a Role that may act on the Workspace)" {
+        long_help #"""
+Gives a Sandbox its stable name, and sets how a request to
+that name is checked: BEARER_TOKEN (the name's own token) or API_KEY (a Phron API
+Key of the Organization, with a Role that may act on the Workspace). The name is
+set once: a different name later is FAILED_PRECONDITION, and a name that another
+Sandbox holds, or that a deleted Sandbox held, is ALREADY_EXISTS. The auth can
+change at any time. The name is 3 to 40 characters, lowercase letters, digits
+and single hyphens, starting with a letter and ending with a letter or a digit.
+The agent server answers on port 8080 at the name's address; the other ports
+are set with SetSandboxPortAccess.
+"""#
+        flag --auth help="" required=#true {
+            arg <auth> {
+                choices bearer-token api-key
+            }
+        }
+        flag --rotate-token help="With BEARER_TOKEN: replace the name's token with a new one. The old token is refused from the next request on. A token is made the first time BEARER_TOKEN is set, so this is only needed to change it."
+        arg <SANDBOX_ID> help=""
+        arg <NAME> help="The name. Set once; see SetSandboxStableName."
+    }
+    cmd egress help="Replaces a Sandbox's egress policy as a whole, and applies it to the running Sandbox at once" {
+        long_help #"""
+Replaces a Sandbox's egress policy as a whole, and
+applies it to the running Sandbox at once. It is INVALID_ARGUMENT for a rule
+that does not parse, for more than 100 rules, and the message names the rule.
+"""#
+        flag --default help="What a connection no rule matches does" required=#true {
+            arg <default> {
+                choices allow deny
+            }
+        }
+        flag --rule help="allow or deny a domain, a CIDR block or any; repeat for more" var=#true {
+            arg "<ACTION=DESTINATION[,PORT[-PORT]]>"
+        }
+        arg <SANDBOX_ID> help=""
     }
     cmd exec help="Run a command in a Sandbox, print its output as it comes and exit with its status" {
         long_help #"""

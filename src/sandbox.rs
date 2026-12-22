@@ -1,6 +1,6 @@
 //! `phron sandbox exec`, `files`, `ssh` and `scp`: what is run in a Sandbox, its files, and the system's ssh and scp to it.
-//! These are the commands that are not one operation of the API each. A Sandbox operation of the public API gets its
-//! command in [`crate::ops`] like every other operation, once the API description carries it.
+//! These are the commands that are not one operation of the API each. A Sandbox operation of the public API has its
+//! command in [`crate::ops`] like every other operation.
 
 use std::collections::BTreeMap;
 use std::io::{IsTerminal as _, Write};

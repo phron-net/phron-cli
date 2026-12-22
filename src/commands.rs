@@ -17,6 +17,7 @@ use crate::answer;
 use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::guard;
+use crate::inputs;
 use crate::ops::{OPS, Op, group_help};
 use crate::sandbox;
 use crate::sessions;
@@ -171,7 +172,7 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
     // The fields typed as arguments first, in their order, then every other field as a flag.
     for name in op.args {
         if let Some(field) = method.fields.iter().find(|f| f.name == *name) {
-            let mut given = arg(field, true);
+            let mut given = arg(op.rpc, field, true);
             if field.name == "reverse_dns" {
                 given = given.required(false).value_name("NAME");
             }
@@ -179,9 +180,13 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
         }
     }
     for field in &method.fields {
-        if !op.args.contains(&field.name.as_str()) {
-            spec = spec.with_arg(arg(field, false));
+        let name = field.name.as_str();
+        if !op.args.contains(&name) && !inputs::replaced(op.rpc).contains(&name) {
+            spec = spec.with_arg(arg(op.rpc, field, false));
         }
+    }
+    for given in inputs::args(op.rpc) {
+        spec = spec.with_arg(given);
     }
     if guard::is_reverse_dns(op.rpc) {
         spec = spec.with_arg(
@@ -252,7 +257,10 @@ fn arg_id(field: &Field) -> String {
     format!("field_{}", field.name)
 }
 
-fn flag(field: &Field) -> String {
+fn flag(rpc: &str, field: &Field) -> String {
+    if let Some(flag) = inputs::renamed(rpc, &field.name) {
+        return flag.to_string();
+    }
     let flag = field.name.replace('_', "-");
     if RESERVED.contains(&flag.as_str()) {
         format!("request-{flag}")
@@ -277,14 +285,16 @@ fn arg_help(field: &Field) -> String {
     help
 }
 
-fn arg(field: &Field, positional: bool) -> Arg {
+fn arg(rpc: &str, field: &Field, positional: bool) -> Arg {
     let mut arg = Arg::new(arg_id(field)).help(arg_help(field));
     if positional {
         arg = arg
             .required(true)
             .value_name(field.name.to_ascii_uppercase());
     } else {
-        arg = arg.long(flag(field));
+        arg = arg
+            .long(flag(rpc, field))
+            .required(inputs::required(rpc, &field.name));
         match field.name.as_str() {
             "workspace_id" => arg = arg.visible_alias("workspace"),
             "from_date" => arg = arg.visible_alias("from"),
@@ -323,13 +333,16 @@ fn request_schema(method: &Method, op: Op) -> Value {
     let mut properties = Map::new();
     let mut required = Vec::new();
     for field in &method.fields {
+        if inputs::replaced(op.rpc).contains(&field.name.as_str()) {
+            continue;
+        }
         let positional = op.args.contains(&field.name.as_str());
         let typed = if positional {
             field.name.to_ascii_uppercase()
         } else {
-            format!("--{}", flag(field))
+            format!("--{}", flag(op.rpc, field))
         };
-        if positional {
+        if positional || inputs::required(op.rpc, &field.name) {
             required.push(Value::String(typed.clone()));
         }
         let kind = match &field.kind {
@@ -348,6 +361,21 @@ fn request_schema(method: &Method, op: Op) -> Value {
             property["enum"] = choices.iter().map(|(typed, _)| typed.clone()).collect();
         }
         if field.repeated {
+            property = json!({ "type": "array", "items": property });
+        }
+        properties.insert(typed, property);
+    }
+    for arg in inputs::args(op.rpc) {
+        let typed = arg.get_long().map_or_else(
+            || arg.get_id().as_str().to_ascii_uppercase(),
+            |long| format!("--{long}"),
+        );
+        if arg.is_required_set() {
+            required.push(Value::String(typed.clone()));
+        }
+        let mut property = json!({ "type": "string" });
+        property["description"] = json!(arg.get_help().map(ToString::to_string));
+        if matches!(arg.get_action(), ArgAction::Append) {
             property = json!({ "type": "array", "items": property });
         }
         properties.insert(typed, property);
@@ -382,7 +410,7 @@ fn request(method: &Method, args: &Map<String, Value>) -> cli_engine::Result<Map
                 .iter()
                 // One empty value is how an empty list is typed.
                 .filter(|item| !(given.len() == 1 && item.as_str() == Some("")))
-                .map(|item| convert(field, item))
+                .map(|item| convert(&method.name, field, item))
                 .collect::<cli_engine::Result<Vec<_>>>()?;
             // A repeated message may also be typed once, as a JSON array.
             if field.kind == Kind::Json && items.len() == 1 && items[0].is_array() {
@@ -391,22 +419,22 @@ fn request(method: &Method, args: &Map<String, Value>) -> cli_engine::Result<Map
                 Value::Array(items)
             }
         } else {
-            convert(field, given)?
+            convert(&method.name, field, given)?
         };
         out.insert(field.json.clone(), value);
     }
     Ok(out)
 }
 
-fn convert(field: &Field, given: &Value) -> cli_engine::Result<Value> {
+fn convert(rpc: &str, field: &Field, given: &Value) -> cli_engine::Result<Value> {
     match (&field.kind, given) {
         (Kind::Enum(choices), Value::String(typed)) => choices
             .iter()
             .find(|(t, _)| t == typed)
             .map(|(_, sent)| Value::String(sent.clone()))
-            .ok_or_else(|| usage(format!("--{}: no choice {typed}", flag(field)))),
+            .ok_or_else(|| usage(format!("--{}: no choice {typed}", flag(rpc, field)))),
         (Kind::Json, Value::String(text)) => serde_json::from_str(text)
-            .map_err(|e| usage(format!("--{} is not JSON: {e}", flag(field)))),
+            .map_err(|e| usage(format!("--{} is not JSON: {e}", flag(rpc, field)))),
         _ => Ok(given.clone()),
     }
 }
@@ -448,6 +476,7 @@ async fn run(
         }
         show = !request.contains_key("reverseDns");
     }
+    inputs::complete(op.rpc, &context.args, &mut request)?;
     if !show {
         guard::check(op.rpc, &request)?;
     }
@@ -456,6 +485,7 @@ async fn run(
     // Refused before anything is sent: a change must not be made and then reported as failed.
     let cut = answer::Cut::of(&method, &context, preview_only || show)?;
     if preview_only {
+        inputs::redact(&mut request);
         let mut preview = json!({
             "dry_run": true,
             "method": op.rpc,
@@ -513,6 +543,23 @@ async fn run(
         }
     }
     let mut response = cut.apply(response)?;
+    // A person reads a build log as it is, and its state beside it; `--fields` or `--expr` ask for the answer itself.
+    if op.rpc == inputs::BUILD_LOG
+        && context.middleware.output_format == "human"
+        && context.middleware.expr.is_empty()
+        && context
+            .raw_matches
+            .get_one::<String>("fields")
+            .is_none_or(String::is_empty)
+    {
+        answer::in_words(&mut response, &method.words);
+        eprintln!("state: {}", response["state"].as_str().unwrap_or_default());
+        if response["truncated"].as_bool() == Some(true) {
+            eprintln!("the log is cut at 1 MiB; the first part is shown");
+        }
+        let log = response["log"].as_str().unwrap_or_default();
+        return Ok(CommandResult::new(json!(log)));
+    }
     // A person reads `active`; JSON and `--expr` keep the API's names.
     if context.middleware.output_format == "human" && context.middleware.expr.is_empty() {
         answer::in_words(&mut response, &method.words);

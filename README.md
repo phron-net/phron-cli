@@ -28,6 +28,7 @@ The API client's Role decides what it may do, and a refusal is the API's own.
 | `file-system`, `load-balancer`, `storage` | File Systems, load balancers, Object Storage |
 | `workspace`, `cost` | Workspaces, their limits and what they cost |
 | `os`, `location`, `commitment-order` | Operating systems, Locations, commitment orders |
+| `sandbox` | Sandboxes, their templates and secrets; commands, files, `ssh` and `scp` in one |
 
 ```sh
 phron server --help          # the commands of a group
@@ -61,7 +62,7 @@ phron server get web --fields server.id,server.state
 
 **Looking before acting.** `--dry-run` on a command that changes something prints the request and sends nothing; a Server typed by its name shows there as `<ID of web>`. `--schema` prints what a command takes and whether it reads, changes or destroys.
 
-**Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend` and `storage key suspend-by-member`.
+**Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend`, `storage key suspend-by-member` and `sandbox timeouts` (a shorter lifetime deletes the Sandbox).
 
 `--yes` guards against mistakes, it is not a permission. To limit what an agent can do, give it its own API client with a Role that allows only that.
 
@@ -95,7 +96,30 @@ Phron's systems install your SSH keys for the system's login user (`debian`, `ub
 
 ## Sandboxes
 
-A Sandbox is an isolated Linux environment, billed by the second while it runs. These commands work inside one:
+A Sandbox is an isolated Linux environment that starts from a Sandbox Template, pauses with its memory and processes kept, and is billed by the second while it runs.
+
+```sh
+phron sandbox template list
+phron sandbox create agent-1 --template <template id> --location <location id>
+phron sandbox pause "$ID"
+phron sandbox resume "$ID"
+phron sandbox egress "$ID" --default deny --rule allow=api.example.com,443
+phron sandbox metrics "$ID" --since 24h
+phron sandbox delete "$ID" --yes
+```
+
+A secret's value and a registry password are read from a file (`-` is standard input), never from the command line:
+
+```sh
+phron sandbox secret create GITHUB_TOKEN --header Authorization --domain api.github.com --value-file token.txt
+phron sandbox template create agent --image ghcr.io/example/agent:1.4 --vcpus 2 --memory-gib 4 \
+  --registry-user deploy --registry-password-file password.txt
+phron sandbox template build agent-next --dockerfile Dockerfile --vcpus 2 --memory-gib 4
+```
+
+`sandbox list`, `logs`, `secret list`, `template list` and `template versions` read every page unless you give `--page-size` or `--page-token`. In a terminal `template build-log` prints the log as it is.
+
+These commands work inside a Sandbox:
 
 ```sh
 phron sandbox exec "$ID" -- ls -la
@@ -140,7 +164,7 @@ A tunnel closes after at most 12 hours, when the Server stops or is locked, and 
 
 ## How it is built
 
-Commands are read at startup from the API's description, `api/phron.binpb`, on [cli-engine](https://github.com/godaddy/cli-engine). To take a new API release, run `scripts/update-api.sh <tag>` and give each new operation a row in `src/ops.rs`; a test names any that is missing. Whether an operation reads, changes or destroys is the description's `operation_tier` option; a destructive one needs `--yes`, and so does one that says nothing. Read the request's comments for a value that replaces or clears when left out, and guard it in `src/guard.rs`.
+Commands are read at startup from the API's description, `api/phron.binpb`, on [cli-engine](https://github.com/godaddy/cli-engine). To take a new API release, run `scripts/update-api.sh <tag>` and give each new operation a row in `src/ops.rs`; a test names any that is missing. Whether an operation reads, changes or destroys is the description's `operation_tier` option; a destructive one needs `--yes`, and so does one that says nothing. Read the request's comments for a value that replaces or clears when left out, and guard it in `src/guard.rs`. A field that holds a secret, or a message a person should not type as JSON, gets its flags in `src/inputs.rs`.
 
 ## License
 

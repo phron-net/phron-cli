@@ -1,0 +1,500 @@
+//! The requests whose fields are not typed as the API has them: a secret value or a registry password comes from a file and
+//! never from the command line, a Dockerfile from its path, and a message is typed as a few flags instead of JSON.
+
+use std::io::Read as _;
+use std::time::{Duration, SystemTime};
+
+use clap::builder::PossibleValuesParser;
+use clap::{Arg, ArgAction, value_parser};
+use serde_json::{Map, Value, json};
+
+use crate::client::{error, usage};
+
+const CREATE: &str = "SandboxService/CreateSandbox";
+const FORK: &str = "SandboxService/ForkSandbox";
+const TIMEOUTS: &str = "SandboxService/SetSandboxTimeouts";
+const EGRESS: &str = "SandboxService/SetSandboxEgressPolicy";
+const PORT_ACCESS: &str = "SandboxService/SetSandboxPortAccess";
+const STABLE_NAME: &str = "SandboxService/SetSandboxStableName";
+const METRICS: &str = "SandboxService/GetSandboxMetrics";
+const SECRET: &str = "SandboxService/CreateWorkspaceSecret";
+const TEMPLATE_CREATE: &str = "SandboxService/CreateSandboxTemplate";
+const TEMPLATE_BUILD: &str = "SandboxService/BuildSandboxTemplate";
+const TEMPLATE_PUBLISH: &str = "SandboxService/PublishSandboxTemplateVersion";
+pub const BUILD_LOG: &str = "SandboxService/GetSandboxTemplateBuildLog";
+
+/// The largest Dockerfile the API takes.
+const DOCKERFILE_BYTES: usize = 64 * 1024;
+
+/// The flag of a request field that is shorter than the field's name.
+pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
+    if rpc == CREATE && field == "template_id" {
+        return Some("template");
+    }
+    if rpc == SECRET {
+        return match field {
+            "header_name" => Some("header"),
+            "domains" => Some("domain"),
+            _ => None,
+        };
+    }
+    if rpc == CREATE || rpc == TIMEOUTS {
+        return match field {
+            "idle_timeout_seconds" => Some("idle-timeout"),
+            "max_lifetime_seconds" => Some("max-lifetime"),
+            "paused_retention_seconds" => Some("paused-retention"),
+            _ => None,
+        };
+    }
+    None
+}
+
+/// Whether a command line without this field is refused before anything is sent.
+pub fn required(rpc: &str, field: &str) -> bool {
+    matches!(
+        (rpc, field),
+        (CREATE, "template_id" | "location")
+            | (SECRET, "header_name" | "domains")
+            | (STABLE_NAME, "auth")
+    )
+}
+
+/// The request fields that have no flag of their own: [`args`] types them.
+pub fn replaced(rpc: &str) -> &'static [&'static str] {
+    match rpc {
+        CREATE => &["size"],
+        EGRESS => &["policy"],
+        SECRET => &["value"],
+        TEMPLATE_CREATE => &["settings", "image"],
+        TEMPLATE_BUILD => &["settings", "dockerfile"],
+        TEMPLATE_PUBLISH => &["image", "dockerfile"],
+        _ => &[],
+    }
+}
+
+fn flag(name: &'static str, value: &'static str, help: &'static str) -> Arg {
+    Arg::new(name).long(name).value_name(value).help(help)
+}
+
+fn number(name: &'static str, value: &'static str, help: &'static str) -> Arg {
+    flag(name, value, help).value_parser(value_parser!(i32))
+}
+
+fn choice(name: &'static str, choices: [&'static str; 2], help: &'static str) -> Arg {
+    Arg::new(name)
+        .long(name)
+        .value_parser(PossibleValuesParser::new(choices))
+        .help(help)
+}
+
+fn image() -> Arg {
+    flag(
+        "image",
+        "REF",
+        "The OCI image the version boots from, such as ghcr.io/example/agent:1.4",
+    )
+}
+
+fn dockerfile() -> Arg {
+    flag(
+        "dockerfile",
+        "PATH",
+        "The Dockerfile the image is built from, at most 64 KiB, with no build context",
+    )
+}
+
+fn registry() -> [Arg; 2] {
+    [
+        flag(
+            "registry-user",
+            "USER",
+            "The user that pulls a private image",
+        )
+        .requires("registry-password-file"),
+        flag(
+            "registry-password-file",
+            "PATH",
+            "A file holding the pull password; - reads standard input",
+        )
+        .requires("registry-user"),
+    ]
+}
+
+/// What a new template takes besides its source.
+fn template_settings() -> Vec<Arg> {
+    vec![
+        Arg::new("name")
+            .required(true)
+            .value_name("NAME")
+            .help("The template's name, 1 to 63 characters"),
+        choice(
+            "class",
+            ["code", "computer"],
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)",
+        ),
+        number(
+            "vcpus",
+            "N",
+            "Virtual CPUs of the Sandboxes that start from the template",
+        )
+        .required(true),
+        number("memory-gib", "N", "Memory in GiB of those Sandboxes").required(true),
+        number(
+            "idle-timeout",
+            "SECONDS",
+            "Seconds without activity before those Sandboxes are paused; 600 when left out",
+        ),
+        choice(
+            "egress",
+            ["allow", "deny"],
+            "What outgoing connections of those Sandboxes do by default; allow when left out",
+        ),
+    ]
+}
+
+/// The arguments of `rpc` that are not request fields.
+pub fn args(rpc: &str) -> Vec<Arg> {
+    match rpc {
+        CREATE => vec![
+            number(
+                "vcpus",
+                "N",
+                "Virtual CPUs; with --memory-gib, instead of the template's size",
+            )
+            .requires("memory-gib"),
+            number(
+                "memory-gib",
+                "N",
+                "Memory in GiB; with --vcpus, instead of the template's size",
+            )
+            .requires("vcpus"),
+        ],
+        EGRESS => vec![
+            choice(
+                "default",
+                ["allow", "deny"],
+                "What a connection no rule matches does",
+            )
+            .required(true),
+            flag(
+                "rule",
+                "ACTION=DESTINATION[,PORT[-PORT]]",
+                "allow or deny a domain, a CIDR block or any; repeat for more",
+            )
+            .action(ArgAction::Append),
+        ],
+        METRICS => vec![
+            flag(
+                "since",
+                "DURATION",
+                "How far back to read, such as 30m or 24h, instead of --start and --end",
+            )
+            .conflicts_with_all(["field_start", "field_end"]),
+        ],
+        SECRET => vec![
+            flag(
+                "value-file",
+                "PATH",
+                "A file holding the whole header value, such as Bearer <token>; - reads standard input",
+            )
+            .required(true),
+        ],
+        TEMPLATE_CREATE => {
+            let mut args = template_settings();
+            args.push(image().required(true));
+            args.extend(registry());
+            args
+        }
+        TEMPLATE_BUILD => {
+            let mut args = template_settings();
+            args.push(dockerfile().required(true));
+            args
+        }
+        TEMPLATE_PUBLISH => {
+            let mut args = vec![
+                image()
+                    .required_unless_present("dockerfile")
+                    .conflicts_with("dockerfile"),
+                dockerfile(),
+            ];
+            args.extend(registry().map(|arg| arg.conflicts_with("dockerfile")));
+            args
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn given<'a>(args: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
+    args.get(name).and_then(Value::as_str)
+}
+
+/// Puts what was typed through [`args`] into the request, and refuses what the API would not be sent.
+pub fn complete(
+    rpc: &str,
+    args: &Map<String, Value>,
+    request: &mut Map<String, Value>,
+) -> cli_engine::Result<()> {
+    match rpc {
+        CREATE => {
+            if args.contains_key("vcpus") {
+                request.insert("size".to_string(), size(args));
+            }
+        }
+        FORK => {
+            let count = request.entry("count").or_insert_with(|| json!(1));
+            if !count.as_i64().is_some_and(|n| (1..=20).contains(&n)) {
+                return Err(usage("--count is 1 to 20"));
+            }
+        }
+        TIMEOUTS => {
+            let timeouts = [
+                "idleTimeoutSeconds",
+                "maxLifetimeSeconds",
+                "pausedRetentionSeconds",
+            ];
+            if !timeouts.iter().any(|field| request.contains_key(*field)) {
+                return Err(usage(
+                    "give --idle-timeout, --max-lifetime, --paused-retention or a combination",
+                ));
+            }
+        }
+        PORT_ACCESS => {
+            let port = request.get("port").and_then(Value::as_i64);
+            if !port.is_some_and(|port| (1..=65535).contains(&port)) {
+                return Err(usage("PORT is a number from 1 to 65535"));
+            }
+        }
+        STABLE_NAME => {
+            if request.contains_key("rotateToken")
+                && request.get("auth") != Some(&json!("STABLE_NAME_AUTH_BEARER_TOKEN"))
+            {
+                return Err(usage("--rotate-token applies to --auth bearer-token only"));
+            }
+        }
+        EGRESS => {
+            let rules = match args.get("rule") {
+                Some(Value::Array(rules)) => rules.clone(),
+                Some(one) => vec![one.clone()],
+                None => Vec::new(),
+            };
+            let rules = rules
+                .iter()
+                .filter_map(Value::as_str)
+                .map(egress_rule)
+                .collect::<cli_engine::Result<Vec<_>>>()?;
+            let default = egress_action(given(args, "default").unwrap_or_default());
+            let mut policy = json!({ "defaultAction": default });
+            if !rules.is_empty() {
+                policy["rules"] = Value::Array(rules);
+            }
+            request.insert("policy".to_string(), policy);
+        }
+        METRICS => {
+            if let Some(since) = given(args, "since") {
+                let (start, end) = window(since, SystemTime::now())?;
+                request.insert("start".to_string(), Value::String(start));
+                request.insert("end".to_string(), Value::String(end));
+            }
+        }
+        SECRET => {
+            let path = given(args, "value-file").unwrap_or_default();
+            request.insert("value".to_string(), Value::String(secret_file(path)?));
+        }
+        TEMPLATE_CREATE => {
+            request.insert("settings".to_string(), settings(args));
+            request.insert("image".to_string(), image_source(args)?);
+        }
+        TEMPLATE_BUILD => {
+            request.insert("settings".to_string(), settings(args));
+            request.insert("dockerfile".to_string(), dockerfile_source(args)?);
+        }
+        TEMPLATE_PUBLISH => {
+            if args.contains_key("image") {
+                request.insert("image".to_string(), image_source(args)?);
+            } else {
+                request.insert("dockerfile".to_string(), dockerfile_source(args)?);
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Takes the secrets out of a request that is to be printed (`--dry-run`).
+pub fn redact(request: &mut Map<String, Value>) {
+    if let Some(value) = request.get_mut("value") {
+        *value = json!("<from --value-file>");
+    }
+    if let Some(password) = request
+        .get_mut("image")
+        .and_then(|image| image.pointer_mut("/credentials/password"))
+    {
+        *password = json!("<from --registry-password-file>");
+    }
+}
+
+fn size(args: &Map<String, Value>) -> Value {
+    json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") })
+}
+
+fn settings(args: &Map<String, Value>) -> Value {
+    let class = match given(args, "class") {
+        Some("computer") => "SANDBOX_CLASS_COMPUTER",
+        _ => "SANDBOX_CLASS_CODE",
+    };
+    let mut settings =
+        json!({ "name": args.get("name"), "class": class, "defaultSize": size(args) });
+    if let Some(idle) = args.get("idle-timeout") {
+        settings["defaultIdleTimeoutSeconds"] = idle.clone();
+    }
+    if let Some(action) = given(args, "egress") {
+        settings["defaultEgressPolicy"] = json!({ "defaultAction": egress_action(action) });
+    }
+    settings
+}
+
+fn egress_action(word: &str) -> &'static str {
+    match word {
+        "allow" => "EGRESS_ACTION_ALLOW",
+        _ => "EGRESS_ACTION_DENY",
+    }
+}
+
+/// One `--rule`, `ACTION=DESTINATION[,PORT[-PORT]]`. A destination with a `/` is a CIDR block and `any` is none. The ports
+/// follow a comma, as an IPv6 block holds colons.
+fn egress_rule(typed: &str) -> cli_engine::Result<Value> {
+    let bad = || {
+        usage(format!(
+            "--rule is ACTION=DESTINATION[,PORT[-PORT]] with ACTION allow or deny, not {typed:?}"
+        ))
+    };
+    let (action, rest) = typed.split_once('=').ok_or_else(bad)?;
+    if action != "allow" && action != "deny" {
+        return Err(bad());
+    }
+    let (destination, ports) = match rest.split_once(',') {
+        Some((destination, ports)) => (destination, Some(ports)),
+        None => (rest, None),
+    };
+    let mut rule = json!({ "action": egress_action(action) });
+    match destination {
+        "" => return Err(bad()),
+        "any" => {}
+        cidr if cidr.contains('/') => rule["cidr"] = json!(cidr),
+        domain => rule["domain"] = json!(domain),
+    }
+    if let Some(ports) = ports {
+        let (first, last) = ports.split_once('-').unwrap_or((ports, ports));
+        let port = |text: &str| text.parse::<u16>().map_err(|_| bad());
+        let (first, last) = (port(first)?, port(last)?);
+        if first == 0 || last < first {
+            return Err(bad());
+        }
+        rule["portFrom"] = json!(first);
+        rule["portTo"] = json!(last);
+    }
+    Ok(rule)
+}
+
+/// The start and end of `--since` before `now`, as the API reads times.
+fn window(since: &str, now: SystemTime) -> cli_engine::Result<(String, String)> {
+    let start = humantime::parse_duration(since)
+        .ok()
+        .filter(|span| *span > Duration::ZERO)
+        .and_then(|span| now.checked_sub(span))
+        .filter(|start| *start >= SystemTime::UNIX_EPOCH)
+        .ok_or_else(|| {
+            usage(format!(
+                "--since is a time span such as 30m or 24h, not {since:?}"
+            ))
+        })?;
+    let text = |at| humantime::format_rfc3339_seconds(at).to_string();
+    Ok((text(start), text(now)))
+}
+
+/// A whole value from a file, or from standard input for `-`, without its final line break.
+fn secret_file(path: &str) -> cli_engine::Result<String> {
+    let mut value = String::new();
+    let read = if path == "-" {
+        std::io::stdin().read_to_string(&mut value).map(drop)
+    } else {
+        std::fs::read_to_string(path).map(|read| value = read)
+    };
+    read.map_err(|e| error("failed_precondition", format!("cannot read {path}: {e}")))?;
+    let value = value.trim_end_matches(['\r', '\n']);
+    if value.is_empty() {
+        return Err(usage(format!("the file {path} is empty")));
+    }
+    Ok(value.to_string())
+}
+
+fn image_source(args: &Map<String, Value>) -> cli_engine::Result<Value> {
+    let mut image = json!({ "image": args.get("image") });
+    if let (Some(user), Some(path)) = (
+        given(args, "registry-user"),
+        given(args, "registry-password-file"),
+    ) {
+        image["credentials"] = json!({ "username": user, "password": secret_file(path)? });
+    }
+    Ok(image)
+}
+
+fn dockerfile_source(args: &Map<String, Value>) -> cli_engine::Result<Value> {
+    let path = given(args, "dockerfile").unwrap_or_default();
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| usage(format!("cannot read the Dockerfile {path}: {e}")))?;
+    if text.is_empty() {
+        return Err(usage(format!("the Dockerfile {path} is empty")));
+    }
+    if text.len() > DOCKERFILE_BYTES {
+        return Err(usage(format!("the Dockerfile {path} is over 64 KiB")));
+    }
+    Ok(json!({ "dockerfile": text }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_names_an_action_a_destination_and_ports() {
+        assert_eq!(
+            egress_rule("allow=api.example.com,443").unwrap(),
+            json!({"action": "EGRESS_ACTION_ALLOW", "domain": "api.example.com", "portFrom": 443, "portTo": 443})
+        );
+        assert_eq!(
+            egress_rule("deny=2001:db8::/32,1000-2000").unwrap(),
+            json!({"action": "EGRESS_ACTION_DENY", "cidr": "2001:db8::/32", "portFrom": 1000, "portTo": 2000})
+        );
+        assert_eq!(
+            egress_rule("deny=any").unwrap(),
+            json!({"action": "EGRESS_ACTION_DENY"})
+        );
+        for bad in [
+            "allow",
+            "drop=a.example",
+            "allow=",
+            "allow=a.example,0",
+            "allow=a.example,9-8",
+            "allow=a.example,65536",
+        ] {
+            assert!(egress_rule(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn since_is_a_span_before_now() {
+        let now = SystemTime::UNIX_EPOCH + Duration::from_secs(172_800);
+        assert_eq!(
+            window("24h", now).unwrap(),
+            (
+                "1970-01-02T00:00:00Z".to_string(),
+                "1970-01-03T00:00:00Z".to_string()
+            )
+        );
+        assert_eq!(window("1h30m", now).unwrap().0, "1970-01-02T22:30:00Z");
+        for bad in ["", "0s", "-1h", "soon", "9000000h"] {
+            assert!(window(bad, now).is_err(), "{bad}");
+        }
+    }
+}
