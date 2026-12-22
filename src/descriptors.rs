@@ -176,9 +176,12 @@ fn capitalized(text: &str) -> String {
     })
 }
 
-/// `ipv4_address_id` as `IPv4 address ID`.
+/// `ipv4_address_id` as `IPv4 address ID`. The API's older amounts are named `..._usd` whatever currency they are in, which the
+/// `currency` beside them says, so the heading names none.
 fn heading(name: &str) -> String {
     let words: Vec<&str> = name
+        .strip_suffix("_usd")
+        .unwrap_or(name)
         .split('_')
         .map(|word| match word {
             "id" => "ID",
@@ -190,7 +193,6 @@ fn heading(name: &str) -> String {
             "url" => "URL",
             "vcpus" => "vCPUs",
             "gib" => "GiB",
-            "usd" => "USD",
             "dns" => "DNS",
             other => other,
         })
@@ -522,6 +524,7 @@ mod tests {
         assert_eq!(heading("ipv4_address_id"), "IPv4 address ID");
         assert_eq!(heading("created_at"), "Created at");
         assert_eq!(heading("max_vcpus"), "Max vCPUs");
+        assert_eq!(heading("month_to_date_cost_usd"), "Month to date cost");
     }
 
     #[test]
