@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::client::{Api, error};
 use crate::descriptors::{Field, Kind, Method, methods};
+use crate::guard;
 use crate::ops::{OPS, Op, group_help};
 use crate::sessions;
 
@@ -71,11 +72,16 @@ pub fn cli(api: Api) -> Result<Cli, String> {
             .push(command(api.clone(), Arc::new(method.clone()), *op, leaf));
     }
 
-    root.groups
-        .entry("server".to_string())
-        .or_default()
+    let server = root.groups.entry("server".to_string()).or_default();
+    server
         .commands
         .extend(sessions::server_commands(api.clone()));
+    server
+        .groups
+        .entry("bmc".to_string())
+        .or_default()
+        .commands
+        .push(sessions::bmc_show(api.clone()));
 
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
         .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
@@ -122,13 +128,33 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
     // The fields typed as arguments first, in their order, then every other field as a flag.
     for name in op.args {
         if let Some(field) = method.fields.iter().find(|f| f.name == *name) {
-            spec = spec.with_arg(arg(field, true));
+            let mut given = arg(field, true);
+            if field.name == "reverse_dns" {
+                given = given.required(false).value_name("NAME");
+            }
+            spec = spec.with_arg(given);
         }
     }
     for field in &method.fields {
         if !op.args.contains(&field.name.as_str()) {
             spec = spec.with_arg(arg(field, false));
         }
+    }
+    if guard::is_reverse_dns(op.rpc) {
+        spec = spec.with_arg(
+            Arg::new("remove")
+                .long("remove")
+                .action(ArgAction::SetTrue)
+                .help("Remove the name; with no NAME and without this, the name is shown"),
+        );
+    }
+    if op.rpc == guard::REBOOT {
+        spec = spec.with_arg(
+            Arg::new("force")
+                .long("force")
+                .action(ArgAction::SetTrue)
+                .help("Restart it hard: power off at once, then on"),
+        );
     }
     if op.tier == Tier::Destructive {
         spec = spec.with_arg(
@@ -173,6 +199,12 @@ fn arg(field: &Field, positional: bool) -> Arg {
             .value_name(field.name.to_ascii_uppercase());
     } else {
         arg = arg.long(flag(field));
+        match field.name.as_str() {
+            "workspace_id" => arg = arg.visible_alias("workspace"),
+            "from_date" => arg = arg.visible_alias("from"),
+            "to_date" => arg = arg.visible_alias("to"),
+            _ => {}
+        }
     }
     if field.repeated {
         arg = arg.action(ArgAction::Append);
@@ -258,6 +290,8 @@ fn request(method: &Method, args: &Map<String, Value>) -> cli_engine::Result<Map
             };
             let mut items = given
                 .iter()
+                // One empty value is how an empty list is typed.
+                .filter(|item| !(given.len() == 1 && item.as_str() == Some("")))
                 .map(|item| convert(field, item))
                 .collect::<cli_engine::Result<Vec<_>>>()?;
             // A repeated message may also be typed once, as a JSON array.
@@ -325,29 +359,58 @@ async fn run(
     context: CommandContext,
 ) -> cli_engine::Result<CommandResult> {
     let mut request = request(&method, &context.args)?;
-    if context.dry_run() && op.tier != Tier::Read {
-        return Ok(CommandResult::new(json!({
+    let switch = |name: &str| context.args.get(name).and_then(Value::as_bool) == Some(true);
+    let mut show = false;
+    if guard::is_reverse_dns(op.rpc) {
+        if switch("remove") {
+            if request.contains_key("reverseDns") {
+                return Err(error("invalid_argument", "--remove takes no name"));
+            }
+            request.insert("reverseDns".to_string(), Value::String(String::new()));
+        }
+        show = !request.contains_key("reverseDns");
+    }
+    if !show {
+        guard::check(op.rpc, &request)?;
+    }
+    let hard = op.rpc == guard::REBOOT && switch("force");
+    if context.dry_run() && op.tier != Tier::Read && !show {
+        let mut preview = json!({
             "dry_run": true,
             "method": op.rpc,
             "url": api.url(op.rpc),
             "request": request,
-        })));
+        });
+        if hard {
+            preview["method"] =
+                json!("ServerService/StopServer (force), then ServerService/StartServer");
+        }
+        return Ok(CommandResult::new(preview));
     }
-    if op.tier == Tier::Destructive
-        && context.args.get("yes").and_then(Value::as_bool) != Some(true)
-    {
+    if op.tier == Tier::Destructive && !switch("yes") {
         confirm(op.command)?;
     }
-    if op.args.contains(&"server_id") {
-        let name = request
+    // A Server may be typed by its name, wherever a request names one.
+    let name = request
+        .get("serverId")
+        .and_then(Value::as_str)
+        .filter(|given| uuid::Uuid::parse_str(given).is_err())
+        .map(str::to_string);
+    if let Some(name) = name {
+        let id = api.find_server(&name).await?.id;
+        request.insert("serverId".to_string(), Value::String(id));
+    }
+    guard::complete(&api, op.rpc, &mut request).await?;
+    if show {
+        let shown = guard::show_reverse_dns(&api, op.rpc, &request).await?;
+        return Ok(CommandResult::new(shown));
+    }
+    if hard {
+        let id = request
             .get("serverId")
             .and_then(Value::as_str)
-            .filter(|given| uuid::Uuid::parse_str(given).is_err())
-            .map(str::to_string);
-        if let Some(name) = name {
-            let id = api.find_server(&name).await?.id;
-            request.insert("serverId".to_string(), Value::String(id));
-        }
+            .unwrap_or_default();
+        return Ok(CommandResult::new(guard::hard_restart(&api, id).await?));
     }
     // The idempotency key of a call that makes something, when the caller has none of their own.
     if method.fields.iter().any(|f| f.name == "request_id") && !request.contains_key("requestId") {
@@ -356,6 +419,10 @@ async fn run(
             Value::String(uuid::Uuid::new_v4().to_string()),
         );
     }
-    let response = api.call(op.rpc, &Value::Object(request)).await?;
+    let response = if guard::is_paged(op.rpc, &request) {
+        guard::all_pages(&api, op.rpc, request).await?
+    } else {
+        api.call(op.rpc, &Value::Object(request)).await?
+    };
     Ok(CommandResult::new(response))
 }

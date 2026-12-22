@@ -3,6 +3,7 @@
 mod client;
 mod commands;
 mod descriptors;
+mod guard;
 mod ops;
 mod sessions;
 mod tunnel;

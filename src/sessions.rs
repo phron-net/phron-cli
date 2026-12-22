@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use clap::{Arg, ArgAction, value_parser};
 use cli_engine::{CommandContext, CommandResult, CommandSpec, RuntimeCommandSpec, Tier};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::client::{Api, Server, error};
@@ -95,6 +95,34 @@ pub fn ssh_proxy(api: Api) -> RuntimeCommandSpec {
             )
             .await?;
             Ok(0)
+        }
+    })
+}
+
+/// `phron server bmc show`: the virtual BMC as the Server states it, never a password.
+pub fn bmc_show(api: Api) -> RuntimeCommandSpec {
+    let spec = CommandSpec::new(
+        "show",
+        "Show a Server's virtual BMC: on or off, its address and login name",
+    )
+    .with_system("phron")
+    .no_auth(true)
+    .with_tier(Tier::Read)
+    .with_arg(server_arg());
+    RuntimeCommandSpec::new_with_context(spec, move |context: CommandContext| {
+        let api = api.clone();
+        async move {
+            let server = api.find_server(&text(&context.args, "server")).await?;
+            let found = api
+                .call("ServerService/GetServer", &json!({ "serverId": server.id }))
+                .await?;
+            let bmc = &found["server"]["bmc"];
+            Ok::<_, cli_engine::CliCoreError>(CommandResult::new(json!({
+                "server_id": server.id,
+                "enabled": bmc["enabled"].as_bool().unwrap_or(false),
+                "address": bmc["address"].as_str().unwrap_or_default(),
+                "username": bmc["username"].as_str().unwrap_or_default(),
+            })))
         }
     })
 }

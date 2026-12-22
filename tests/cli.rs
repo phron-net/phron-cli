@@ -222,3 +222,84 @@ async fn ssh_proxy_carries_bytes_between_standard_input_and_the_tunnel() {
     assert!(output.status.success(), "{errors}");
     assert_eq!(output.stdout, b"SSH-2.0-test", "{errors}");
 }
+
+/// The API replaces both limits: the one not given is read and sent back.
+#[tokio::test]
+async fn a_limit_left_out_is_kept() {
+    let (server, api) = server().await;
+    let list = json!({"workspaces": [{"id": ID, "maxServers": 3, "maxVcpus": 16}]});
+    answer(&server, "WorkspaceService/ListWorkspaces", 200, list).await;
+    answer(
+        &server,
+        "WorkspaceService/SetWorkspaceLimits",
+        200,
+        json!({}),
+    )
+    .await;
+    let (code, out) = run(&api, &["workspace", "limits", ID, "--max-servers", "10"]).await;
+    assert_eq!(code, 0, "{out}");
+    let calls = calls(&server).await;
+    assert_eq!(
+        calls[1].1,
+        json!({"workspaceId": ID, "maxServers": 10, "maxVcpus": 16})
+    );
+}
+
+#[tokio::test]
+async fn reverse_dns_is_removed_only_when_asked() {
+    let (server, api) = server().await;
+    let found = json!({"server": {"id": ID, "ipv6ReverseDns": "mail.example.com"}});
+    answer(&server, "ServerService/GetServer", 200, found).await;
+    answer(
+        &server,
+        "ServerService/SetServerIpv6ReverseDns",
+        200,
+        json!({}),
+    )
+    .await;
+    let (code, out) = run(&api, &["server", "reverse-dns", ID]).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("mail.example.com"), "{out}");
+    let (code, out) = run(&api, &["server", "reverse-dns", ID, "--remove"]).await;
+    assert_eq!(code, 0, "{out}");
+    let calls = calls(&server).await;
+    assert_eq!(calls.len(), 2);
+    assert!(calls[0].0.ends_with("GetServer"), "{calls:?}");
+    assert_eq!(calls[1].1, json!({"serverId": ID, "reverseDns": ""}));
+}
+
+#[tokio::test]
+async fn a_replaced_list_must_be_given() {
+    let (server, api) = server().await;
+    let (code, out) = run(&api, &["server", "firewall", "replace", ID]).await;
+    assert_ne!(code, 0, "{out}");
+    assert!(out.contains("--rules"), "{out}");
+    assert!(calls(&server).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_ipv4_address_is_typed_as_itself() {
+    let (server, api) = server().await;
+    let list = json!({"ipv4Addresses": [{"id": ID, "address": "203.0.113.10"}]});
+    answer(&server, "ServerService/ListIpv4Addresses", 200, list).await;
+    answer(&server, "ServerService/DetachIpv4Address", 200, json!({})).await;
+    let (code, out) = run(&api, &["ipv4", "detach", "203.0.113.10"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(calls(&server).await[1].1, json!({"ipv4AddressId": ID}));
+}
+
+#[tokio::test]
+async fn a_forced_restart_cuts_the_power_then_starts() {
+    let (server, api) = server().await;
+    let found = json!({"server": {"id": ID, "state": "SERVER_STATE_RUNNING"}});
+    answer(&server, "ServerService/GetServer", 200, found).await;
+    answer(&server, "ServerService/StopServer", 200, json!({})).await;
+    answer(&server, "ServerService/StartServer", 200, json!({})).await;
+    let (code, out) = run(&api, &["server", "restart", ID, "--force"]).await;
+    assert_eq!(code, 0, "{out}");
+    let sent: Vec<String> = calls(&server).await.into_iter().map(|c| c.0).collect();
+    assert!(
+        sent[1].ends_with("StopServer") && sent[2].ends_with("StartServer"),
+        "{sent:?}"
+    );
+}
