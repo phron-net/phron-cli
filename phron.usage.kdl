@@ -1033,7 +1033,7 @@ INVALID_ARGUMENT when the size is outside the rules.
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
-            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)" {
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)" {
                 arg <class> {
                     choices code computer
                 }
@@ -1078,7 +1078,7 @@ Requests repeat and conflict as in CreateSandboxTemplate.
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
-            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)" {
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)" {
                 arg <class> {
                     choices code computer
                 }

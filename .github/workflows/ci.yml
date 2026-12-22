@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, rust]
   pull_request:
 
 permissions:
@@ -11,43 +11,34 @@ permissions:
 jobs:
   test:
     # GitHub-hosted: this is a public repository.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.3"
-      - name: gofmt
+      - name: toolchain
         run: |
-          out=$(gofmt -l .)
-          if [ -n "$out" ]; then echo "needs gofmt:"; echo "$out"; exit 1; fi
-      - name: go.mod is tidy
-        run: go mod tidy -diff
-      - name: vet
-        run: go vet ./...
-      - name: build
-        run: go build ./...
-      - name: unit tests
-        run: go test -race ./...
-
-  # Proves the release configuration on every push without a tag.
-  release-dry-run:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: tests
+        run: cargo test --no-fail-fast
+      # A changed manifest is built with the lockfile it needs, which is then committed from the artifact.
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v7
+          name: generated
+          path: |
+            Cargo.lock
+            phron.usage.kdl
+          retention-days: 7
+      # The tests built it: a binary to try a commit with before it is released.
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          go-version: "1.27.3"
-      - uses: goreleaser/goreleaser-action@v7.3.0
-        with:
-          distribution: goreleaser
-          version: v2.20.2
-          args: release --snapshot --clean --skip=publish
-      - name: the snapshot archives, for a manual check of a build
-        uses: actions/upload-artifact@v7
-        with:
-          name: snapshot-archives
-          path: dist/*.tar.gz
-          retention-days: 3
+          name: phron_linux_arm64_debug
+          path: target/debug/phron
+          retention-days: 7
+      - name: the committed lockfile is current
+        run: git diff --exit-code --stat Cargo.lock

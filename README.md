@@ -134,7 +134,7 @@ rsync -e "phron sandbox ssh" -r ./src "$ID:src"
 
 `ssh` and `scp` run your system's `ssh` and `scp` over the API. The Sandbox's host key is read from the API and checked; host key checking is never switched off. With no login named, the Sandbox picks its default account. Port and agent forwarding are not offered. An open connection ends within a minute when your access ends (a role change, or the API client deleted); a new client secret does not end it, so delete a client whose secret leaked.
 
-An open SSH connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together, and each `ssh`, `scp` or `rsync` takes one. A paused Sandbox is not woken: resume it first.
+An open SSH connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together, and each `ssh`, `scp` or `rsync` takes one. A paused Sandbox is not woken: resume it first. A session ends when the Sandbox pauses or is deleted, when your access ends, after 12 hours, or when the API restarts; the command prints which.
 
 ## `phron ssh-proxy`: SSH from a network with no IPv6
 

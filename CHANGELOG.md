@@ -1,20 +1,21 @@
 # Changelog
 
-## 0.9.0 (not released)
+## 0.9.0
 
-`phron` is rewritten in Rust and has a command for every operation of the public API.
+`phron` is rewritten in Rust and has a command for every operation of the public API, built on `github.com/phron-net/api` v0.108.0. The archive names, the sign-in variables and the exit statuses (0, 1 and 2) are those of 0.8.0.
 
-- New commands for Servers, File Systems, load balancers, Object Storage, private networks, SSH keys, custom operating systems and more; `phron search` finds one and `--schema` describes it.
+New:
+
+- Commands for Servers (create, list, get, delete, backups, firewall and more), File Systems, load balancers, Object Storage, private networks, SSH keys, custom operating systems, commitment orders, operating systems and Locations. `phron search` finds a command and `--schema` describes it.
 - `--dry-run` on a command that changes something.
-- `--filter` and `--fields` cut down the items of a list.
+- `--fields`, `--filter` and `--expr` (JMESPath) cut a result down.
 
 Changes to check before upgrading a script:
 
-- Destructive commands, among them `ipv4 delete`, `workspace delete` and `workspace suspend`, now need `--yes` outside a terminal.
-- Output is JSON whenever it is not a terminal. `--output json` wraps the API's answer in `{"data": …}`, and the answer is the API's whole response (`{"data": {"workspace": …}}` where 0.7 printed the Workspace). `--output text` is gone: it is refused with exit status 2, before anything is sent.
-- A refusal is `{"error": {"code": …, "message": …}}` on standard error. The exit statuses are unchanged: 0, 1 and 2.
-- `server create`, `get`, `list` and `delete` are new; `workspace` and `cost` commands take IDs as before.
-- The Go package `tunnel` stays at its released versions.
+- Destructive commands need `--yes` outside a terminal, and ask first in one: among them the `delete` commands (`ipv4 delete`, `workspace delete`, `sandbox delete`, `sandbox secret delete`, `sandbox template delete`), `workspace suspend`, `sandbox files rm` and `sandbox timeouts`.
+- Output is JSON whenever it is not a terminal. `--output json` wraps the API's answer in `{"data": …}`, and the answer is the API's whole response (`{"data": {"workspace": …}}` where 0.8 printed the Workspace). `--output text` is gone: it is refused with exit status 2, before anything is sent. `sandbox template build-log` prints the log as it is only in a terminal. The `sandbox files` commands that change the tree print a result where 0.8 printed nothing.
+- A refusal is `{"error": {"code": …, "message": …}}` on standard error.
+- The Go package `tunnel` is no longer in this repository; it stays at the released versions up to 0.8.0.
 
 ## 0.8.0
 

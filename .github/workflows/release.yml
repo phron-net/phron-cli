@@ -1,11 +1,11 @@
-# Release: a pushed `v*` tag builds the binaries and publishes a GitHub release. A push to the branch `rust` builds the
+# Release: a pushed `v*` tag builds the binaries and publishes a GitHub release. A push to main (or `rust`) builds the
 # same six binaries and publishes nothing, so a platform that does not compile is found before a tag.
 name: release
 
 on:
   push:
     tags: ["v*"]
-    branches: [rust]
+    branches: [main, rust]
 
 permissions:
   contents: write

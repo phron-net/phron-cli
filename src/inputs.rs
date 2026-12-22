@@ -130,7 +130,7 @@ fn template_settings() -> Vec<Arg> {
         choice(
             "class",
             ["code", "computer"],
-            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel)",
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)",
         ),
         number(
             "vcpus",
