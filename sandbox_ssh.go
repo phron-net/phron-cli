@@ -20,8 +20,9 @@ const (
 	sandboxSSHUsage = "phron sandbox ssh [ssh options] [user@]ID [-- ssh options] [command]"
 	sandboxSCPUsage = "phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path"
 	// sandboxUser is the login when the caller names none. ssh would send the local user's name, which a Sandbox
-	// does not have; "user" is the Sandbox's default account.
-	sandboxUser = "user"
+	// does not have; this name asks the Sandbox for its default account ("user" where it can run as it, otherwise
+	// the account its agent runs as).
+	sandboxUser = "phron-default"
 )
 
 // hostKeyPattern is the one line the host key may be: a second line would be a second known_hosts entry.

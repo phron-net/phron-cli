@@ -117,10 +117,13 @@ version's build log to standard output: its state goes to standard error. delete
 template: no Sandbox can start from it afterwards, and the Sandboxes that run from it are not changed.
 
 ssh and scp run your system's ssh and scp over the API, with the Sandbox's host key read from the API
-and checked. The login is "user" unless you name one. For rsync: rsync -e "phron sandbox ssh" SRC ID:PATH
+and checked. With no login named, the Sandbox picks its default account ("user" where the image lets
+it). Port and agent forwarding are not offered. For rsync: rsync -e "phron sandbox ssh" SRC ID:PATH
 An open connection counts as use: a Sandbox with a forgotten SSH session keeps running, and is billed,
 for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together; each ssh, scp or
-rsync takes one. A paused Sandbox is not woken: resume it first.
+rsync takes one. A paused Sandbox is not woken: resume it first. An open connection ends within a
+minute when your access ends (your role changes, or the API client is deleted); a new client secret
+does not end it, so delete a client whose secret leaked.
 
 --output json prints the API's own JSON for a script; text prints the fields one per line (a list
 prints a table). The API client and the endpoint come from the environment (see "phron help").

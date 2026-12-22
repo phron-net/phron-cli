@@ -420,14 +420,16 @@ cmd "sandbox" help="Create, list, read, pause, resume, fork and delete Sandboxes
     cmd "ssh" help="Run ssh to a Sandbox, with no SSH configuration needed" {
         long_help """
         Runs the system's ssh over the API, with the Sandbox's host key read from the API and checked.
-        The login is user unless you name one. A Sandbox has 4 places for terminals and SSH connections
+        With no login named, the Sandbox picks its default account. Port and agent forwarding are not
+        offered. An open connection ends within a minute when your access ends (a role change, or the API
+        client deleted); a new client secret does not end it. A Sandbox has 4 places for terminals and SSH connections
         together; each ssh, scp or rsync takes one. A paused Sandbox is not woken: resume it first. An
         open connection counts as use, so a forgotten session keeps the Sandbox running, and billed,
         for up to 12 hours. For rsync: rsync -e "phron sandbox ssh" <source> <id>:<path>
         """
         arg "<target>" help="[user@]<sandbox>: the Sandbox's ID, with an optional user name"
         arg "[command]" help="A command to run in the Sandbox" var=#true
-        example "phron sandbox ssh <sandbox id> -- -L 8080:localhost:8080" header="Forward a port"
+        example "phron sandbox ssh <sandbox id> uname -a" header="Run one command"
     }
 
     cmd "scp" help="Run scp to or from a Sandbox the same way" {

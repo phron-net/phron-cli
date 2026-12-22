@@ -23,7 +23,7 @@ func TestSandboxSSHPinsTheHostKeyAheadOfTheCallersOptions(t *testing.T) {
 	if strict < 0 || callers < strict {
 		t.Fatalf("the pinned check is not first: %q", argv)
 	}
-	for _, want := range []string{`UserKnownHostsFile="/tmp/known"`, "HostKeyAlias=" + testSandboxID, "User=user"} {
+	for _, want := range []string{`UserKnownHostsFile="/tmp/known"`, "HostKeyAlias=" + testSandboxID, "User=phron-default"} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("no %q in %q", want, argv)
 		}
@@ -32,17 +32,17 @@ func TestSandboxSSHPinsTheHostKeyAheadOfTheCallersOptions(t *testing.T) {
 		t.Errorf("destination and command = %q", got)
 	}
 	named := sandboxSSHArgv("/bin/phron", testSandboxID, "/tmp/known", "root", nil, nil)
-	if named[len(named)-1] != "root@"+testSandboxID || slices.Contains(named, "User=user") {
+	if named[len(named)-1] != "root@"+testSandboxID || slices.Contains(named, "User=phron-default") {
 		t.Errorf("a named login: %q", named)
 	}
 }
 
 func TestSandboxSCPGivesTheDefaultLoginOnlyWhenNoneIsNamed(t *testing.T) {
 	operands := []string{"a", testSandboxID + ":/tmp/a"}
-	if argv := sandboxSCPArgv("/bin/phron", testSandboxID, "/tmp/known", false, nil, operands); !slices.Contains(argv, "User=user") {
+	if argv := sandboxSCPArgv("/bin/phron", testSandboxID, "/tmp/known", false, nil, operands); !slices.Contains(argv, "User=phron-default") {
 		t.Errorf("no default login: %q", argv)
 	}
-	if argv := sandboxSCPArgv("/bin/phron", testSandboxID, "/tmp/known", true, nil, operands); slices.Contains(argv, "User=user") {
+	if argv := sandboxSCPArgv("/bin/phron", testSandboxID, "/tmp/known", true, nil, operands); slices.Contains(argv, "User=phron-default") {
 		t.Errorf("the default login overrides a named one: %q", argv)
 	}
 }
