@@ -33,5 +33,11 @@ jobs:
             Cargo.lock
             phron.usage.kdl
           retention-days: 7
+      # The tests built it: a binary to try a commit with before it is released.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phron_linux_amd64_debug
+          path: target/debug/phron
+          retention-days: 7
       - name: the committed lockfile is current
         run: git diff --exit-code --stat Cargo.lock
