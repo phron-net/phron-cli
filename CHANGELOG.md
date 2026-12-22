@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - New `phron sandbox list|get|create|pause|resume|fork|delete|timeouts|ports|port-access|rotate-token|logs|quota|secret`: creates, lists, reads, pauses, resumes, forks and deletes Sandboxes, changes their timeouts and port access, replaces the access token, reads logs and the Workspace's Sandbox limits, and stores, lists and deletes the Workspace secrets Sandboxes send as headers. Each prints the Sandbox one field per line, or the API's JSON with `--output json`; the lists print tables. A refusal is printed as the API words it, with exit status 1. A secret's value is read from a file with `--value-file` (`-` for standard input), never from the command line.
 - New `phron sandbox metrics`, `stable-name` and `egress`: read a Sandbox's use per minute, set its stable name, and replace its egress policy. `template create` and `build` take `--egress allow|deny`.
@@ -8,7 +8,7 @@
 - New `phron sandbox files ls|stat|cat|upload|download|mkdir|mv|rm|watch`: reads, writes, moves and watches the files in a Sandbox. The commands that change the tree print nothing when they succeed. A file moves as bytes: `upload` and `download` take `-` for standard input and output.
 - New `phron sandbox template list|get|create|build|publish|versions|build-log|delete`: makes Sandbox Templates from an OCI image (`create`) or a Dockerfile of at most 64 KiB (`build`), with the size and class their Sandboxes start with, publishes versions, and prints a version's build log. A private image's pull password is read from a file with `--registry-password-file`, never from the command line.
 - New `phron sandbox ssh` and `scp` (and `ssh-proxy --sandbox`): the system's ssh and scp to a Sandbox over the API, with the Sandbox's host key checked. An open session counts as use of the Sandbox.
-- Requires `github.com/phron-net/api` TODO-API-VERSION (the Sandbox calls).
+- Requires `github.com/phron-net/api` v0.107.0 (the Sandbox calls).
 
 ## 0.7.3
 
