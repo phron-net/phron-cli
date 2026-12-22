@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::client::{Api, error};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::ops::{OPS, Op, group_help};
+use crate::sessions;
 
 /// Flags the framework takes on every command (and `--yes`): a request field of the same name is typed `--request-<name>`.
 const RESERVED: &[&str] = &[
@@ -70,8 +71,15 @@ pub fn cli(api: Api) -> Result<Cli, String> {
             .push(command(api.clone(), Arc::new(method.clone()), *op, leaf));
     }
 
+    root.groups
+        .entry("server".to_string())
+        .or_default()
+        .commands
+        .extend(sessions::server_commands(api.clone()));
+
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
-        .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")));
+        .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
+        .with_command(sessions::ssh_proxy(api));
     for (name, node) in root.groups {
         let group = group(&name, &name, node);
         config = config.with_module(Module::new("Resources", move |_context| group.clone()));
@@ -310,26 +318,6 @@ fn confirm(command: &str) -> cli_engine::Result<()> {
     }
 }
 
-/// A Server is typed by its ID or its name: the ID the name stands for.
-async fn server_id(api: &Api, name: &str) -> cli_engine::Result<String> {
-    let list = api.call("ServerService/ListServers", &json!({})).await?;
-    let found: Vec<&str> = list["servers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|server| server["name"].as_str() == Some(name))
-        .filter_map(|server| server["id"].as_str())
-        .collect();
-    match found.as_slice() {
-        [id] => Ok((*id).to_string()),
-        [] => Err(error("not_found", format!("no Server is named {name}"))),
-        _ => Err(error(
-            "invalid_argument",
-            format!("more than one Server is named {name}; give its ID"),
-        )),
-    }
-}
-
 async fn run(
     api: Api,
     method: Arc<Method>,
@@ -357,7 +345,7 @@ async fn run(
             .filter(|given| uuid::Uuid::parse_str(given).is_err())
             .map(str::to_string);
         if let Some(name) = name {
-            let id = server_id(&api, &name).await?;
+            let id = api.find_server(&name).await?.id;
             request.insert("serverId".to_string(), Value::String(id));
         }
     }

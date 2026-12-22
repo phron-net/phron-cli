@@ -4,6 +4,9 @@ mod client;
 mod commands;
 mod descriptors;
 mod ops;
+mod sessions;
+mod tunnel;
 
 pub use client::{Api, Config};
 pub use commands::cli;
+pub use sessions::arguments;

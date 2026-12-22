@@ -1,7 +1,13 @@
 //! The commands driven end to end against a stand-in API.
 
-use phron::{Api, Config, cli};
+use std::process::Stdio;
+use std::time::Duration;
+
+use futures_util::{SinkExt as _, StreamExt as _};
+use phron::{Api, Config, arguments, cli};
 use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::TcpListener;
 use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -145,8 +151,74 @@ async fn every_command_builds_its_help() {
         &["server", "mail-ports", "request", "--help"],
         &["load-balancer", "create", "--help"],
         &["storage", "key", "create", "--help"],
+        &["ssh-proxy", "--help"],
+        &["server", "ssh", "--help"],
+        &["server", "scp", "--help"],
+        &["server", "console", "--help"],
+        &["server", "vnc", "--help"],
     ] {
         let (code, out) = run(&api, args).await;
         assert_eq!(code, 0, "{args:?}: {out}");
     }
+}
+
+#[tokio::test]
+async fn ssh_and_scp_options_that_phron_also_has_do_not_stop_at_phron() {
+    let (server, api) = server().await;
+    answer(&server, "ServerService/ListServers", 200, json!({})).await;
+    for words in [
+        "server ssh ghost -o StrictHostKeyChecking=no",
+        "server scp -o StrictHostKeyChecking=no file ghost:/tmp/",
+    ] {
+        let line = ["phron", "--output", "json"]
+            .into_iter()
+            .chain(words.split(' '))
+            .map(Into::into);
+        let output = cli(api.clone()).unwrap().run(arguments(line)).await;
+        assert!(
+            output.rendered.contains("no Server is named ghost"),
+            "{words}: {}",
+            output.rendered
+        );
+    }
+}
+
+/// The program itself, as ssh runs it: what it reads on standard input comes back on standard output through the tunnel.
+#[tokio::test]
+async fn ssh_proxy_carries_bytes_between_standard_input_and_the_tunnel() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+        if let Some(Ok(message)) = socket.next().await {
+            socket.send(message).await.unwrap();
+        }
+        let _ = socket.close(None).await;
+        while socket.next().await.is_some() {}
+    });
+    let (tokens, _) = server().await;
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_phron"))
+        .args(["ssh-proxy", "--server", ID])
+        .env("PHRON_CLIENT_ID", "id")
+        .env("PHRON_CLIENT_SECRET", "secret")
+        .env("PHRON_ENDPOINT", format!("http://{address}"))
+        .env("PHRON_TOKEN_URL", format!("{}/oauth/token", tokens.uri()))
+        .env("NO_PROXY", "127.0.0.1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(b"SSH-2.0-test").await.unwrap();
+    drop(stdin);
+    let output = tokio::time::timeout(Duration::from_secs(30), child.wait_with_output())
+        .await
+        .expect("ssh-proxy did not end")
+        .unwrap();
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    assert_eq!(output.stdout, b"SSH-2.0-test", "{errors}");
 }

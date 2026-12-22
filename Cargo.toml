@@ -14,9 +14,15 @@ buffa-descriptor = "0.9"
 clap = { version = "4.5", features = ["std", "string"] }
 # Command framework on clap: JSON when piped, --schema, search, --dry-run, read/mutate/destructive tiers.
 cli-engine = "0.10.10"
+# The WebSockets of the SSH tunnel, the console and the screen; the proxy rules are reqwest's own (hyper-util).
+crossterm = "0.29"
+futures-util = { version = "0.3", features = ["sink"] }
+http = "1"
+hyper-util = { version = "0.1", features = ["client-proxy"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 

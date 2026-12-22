@@ -4,11 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cli_engine::CliCoreError;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 
 use crate::descriptors::PACKAGE;
 
+pub const USER_AGENT: &str = concat!("phron-cli/", env!("CARGO_PKG_VERSION"));
 const DEFAULT_ENDPOINT: &str = "https://api.phron.net";
 const DEFAULT_TOKEN_URL: &str = "https://api.phron.net/oauth/token";
 
@@ -51,6 +52,37 @@ impl Config {
     }
 }
 
+/// What the session commands need of a Server.
+#[derive(Debug, Clone)]
+pub struct Server {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub ssh_address: String,
+}
+
+impl Server {
+    /// The Server as the API's JSON describes it (a field at its zero value is left out).
+    fn from_json(server: &Value) -> Self {
+        let text = |name: &str| server[name].as_str().unwrap_or_default().to_string();
+        Self {
+            id: text("id"),
+            name: text("name"),
+            state: text("state"),
+            ssh_address: text("sshAddress"),
+        }
+    }
+
+    /// The Server in a message: its name and ID.
+    pub fn label(&self) -> String {
+        if self.name.is_empty() {
+            self.id.clone()
+        } else {
+            format!("{} ({})", self.name, self.id)
+        }
+    }
+}
+
 /// The API, signed in to at the first call.
 #[derive(Debug, Clone)]
 pub struct Api {
@@ -62,7 +94,7 @@ pub struct Api {
 impl Api {
     pub fn new(config: Config) -> Result<Self, String> {
         let http = reqwest::Client::builder()
-            .user_agent(concat!("phron-cli/", env!("CARGO_PKG_VERSION")))
+            .user_agent(USER_AGENT)
             .timeout(Duration::from_secs(120))
             .build()
             .map_err(|e| format!("the HTTP client cannot be set up: {e}"))?;
@@ -73,12 +105,49 @@ impl Api {
         })
     }
 
+    /// The API's base URL.
+    pub fn endpoint(&self) -> &str {
+        self.config.endpoint.trim_end_matches('/')
+    }
+
     /// The URL of the operation `Service/Method`.
     pub fn url(&self, rpc: &str) -> String {
-        format!(
-            "{}/{PACKAGE}.{rpc}",
-            self.config.endpoint.trim_end_matches('/')
-        )
+        format!("{}/{PACKAGE}.{rpc}", self.endpoint())
+    }
+
+    /// The access token, signing in for it once.
+    pub async fn token(&self) -> Result<&str, CliCoreError> {
+        self.token
+            .get_or_try_init(|| self.sign_in())
+            .await
+            .map(String::as_str)
+    }
+
+    /// A Server by its ID or its name.
+    pub async fn find_server(&self, reference: &str) -> Result<Server, CliCoreError> {
+        if uuid::Uuid::parse_str(reference).is_ok() {
+            let found = self
+                .call("ServerService/GetServer", &json!({ "serverId": reference }))
+                .await?;
+            return Ok(Server::from_json(&found["server"]));
+        }
+        let list = self.call("ServerService/ListServers", &json!({})).await?;
+        let mut named = list["servers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|server| server["name"].as_str() == Some(reference));
+        match (named.next(), named.next()) {
+            (Some(server), None) => Ok(Server::from_json(server)),
+            (None, _) => Err(error(
+                "not_found",
+                format!("no Server is named {reference}"),
+            )),
+            _ => Err(error(
+                "invalid_argument",
+                format!("more than one Server is named {reference}; give its ID"),
+            )),
+        }
     }
 
     async fn sign_in(&self) -> Result<String, CliCoreError> {
@@ -122,7 +191,7 @@ impl Api {
 
     /// Calls `Service/Method` with `request` and gives the response, or the API's refusal under its own code.
     pub async fn call(&self, rpc: &str, request: &Value) -> Result<Value, CliCoreError> {
-        let token = self.token.get_or_try_init(|| self.sign_in()).await?;
+        let token = self.token().await?;
         let response = self
             .http
             .post(self.url(rpc))
