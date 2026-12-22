@@ -8,7 +8,7 @@ use phron::{Api, Config, arguments, cli};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpListener;
-use wiremock::matchers::{body_json, header, method, path};
+use wiremock::matchers::{body_json, body_string, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const ID: &str = "01930000-0000-7000-8000-000000000001";
@@ -206,6 +206,11 @@ async fn every_command_builds_its_help() {
         &["server", "scp", "--help"],
         &["server", "console", "--help"],
         &["server", "vnc", "--help"],
+        &["sandbox", "--help"],
+        &["sandbox", "exec", "--help"],
+        &["sandbox", "ssh", "--help"],
+        &["sandbox", "scp", "--help"],
+        &["sandbox", "files", "watch", "--help"],
     ] {
         let (code, out) = run(&api, args).await;
         assert_eq!(code, 0, "{args:?}: {out}");
@@ -499,4 +504,164 @@ async fn a_dry_run_does_not_show_a_name_as_an_id() {
         json!({"serverId": "<ID of web>"})
     );
     assert!(calls(&server).await.is_empty());
+}
+
+const SANDBOX: &str = "0199b0a0-0000-7000-8000-000000000001";
+
+/// The stand-in is also every Sandbox's own services. `token` is the access token the API gives; empty is a Role that may
+/// not act on the Sandbox.
+async fn sandbox(token: &str) -> (MockServer, Api) {
+    let (server, api) = server().await;
+    answer(
+        &server,
+        "SandboxService/ListSandboxPorts",
+        200,
+        json!({"accessToken": token}),
+    )
+    .await;
+    let api = api.with_sandbox_services_at(server.uri());
+    (server, api)
+}
+
+async fn filesystem(server: &MockServer, rpc: &str, status: u16, body: Value) {
+    Mock::given(method("POST"))
+        .and(path(format!("/filesystem.Filesystem/{rpc}")))
+        .and(header("x-access-token", "token-123"))
+        .respond_with(ResponseTemplate::new(status).set_body_json(body))
+        .mount(server)
+        .await;
+}
+
+#[tokio::test]
+async fn files_are_listed_and_changed_by_the_sandboxs_own_service() {
+    let (server, api) = sandbox("token-123").await;
+    let entry = json!({"type": "FILE_TYPE_FILE", "path": "/home/user/a.txt", "size": "6"});
+    filesystem(&server, "ListDir", 200, json!({"entries": [entry]})).await;
+    filesystem(&server, "Stat", 200, json!({"entry": entry})).await;
+    for rpc in ["MakeDir", "Move", "Remove"] {
+        filesystem(&server, rpc, 200, json!({})).await;
+    }
+    for args in [
+        &["ls", SANDBOX, "/home/user"][..],
+        &["stat", SANDBOX, "/home/user/a.txt"],
+        &["mkdir", SANDBOX, "/home/user/d"],
+        &["mv", SANDBOX, "/home/user/a.txt", "/home/user/b.txt"],
+        &["rm", SANDBOX, "/home/user/b.txt", "--yes"],
+    ] {
+        let line: Vec<&str> = ["sandbox", "files"].iter().chain(args).copied().collect();
+        let (code, out) = run(&api, &line).await;
+        assert_eq!(code, 0, "{args:?}: {out}");
+    }
+    let sent: Vec<Value> = calls(&server)
+        .await
+        .into_iter()
+        .filter(|(path, _)| path.starts_with("/filesystem."))
+        .map(|(_, body)| body)
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            json!({"path": "/home/user", "depth": 1}),
+            json!({"path": "/home/user/a.txt"}),
+            json!({"path": "/home/user/d"}),
+            json!({"source": "/home/user/a.txt", "destination": "/home/user/b.txt"}),
+            json!({"path": "/home/user/b.txt"}),
+        ]
+    );
+    let (_, shown) = run_as(
+        &api,
+        &["sandbox", "files", "ls", SANDBOX, "/home/user"],
+        "human",
+    )
+    .await;
+    assert!(shown.contains("/home/user/a.txt"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_file_goes_up_and_down_as_its_bytes() {
+    let (server, api) = sandbox("token-123").await;
+    Mock::given(method("POST"))
+        .and(path("/files"))
+        .and(query_param("path", "/home/user/new.txt"))
+        .and(header("x-access-token", "token-123"))
+        .and(body_string("abc"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/files"))
+        .and(query_param("path", "/home/user/a.txt"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("hello\n"))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/files"))
+        .respond_with(ResponseTemplate::new(404).set_body_string("file not found"))
+        .mount(&server)
+        .await;
+    let folder = tempfile::tempdir().unwrap();
+    let local = folder.path().join("local.txt");
+    let down = folder.path().join("down.txt");
+    let absent = folder.path().join("absent");
+    std::fs::write(&local, "abc").unwrap();
+    let (local, down) = (local.to_str().unwrap(), down.to_str().unwrap());
+
+    let up = [
+        "sandbox",
+        "files",
+        "upload",
+        SANDBOX,
+        local,
+        "/home/user/new.txt",
+    ];
+    let (code, out) = run(&api, &up).await;
+    assert_eq!(code, 0, "{out}");
+    let get = [
+        "sandbox",
+        "files",
+        "download",
+        SANDBOX,
+        "/home/user/a.txt",
+        down,
+    ];
+    let (code, out) = run(&api, &get).await;
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(std::fs::read_to_string(down).unwrap(), "hello\n");
+
+    let missing = absent.to_str().unwrap();
+    let get = ["sandbox", "files", "download", SANDBOX, "/no", missing];
+    let (code, out) = run(&api, &get).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("file not found"), "{out}");
+    assert!(!absent.exists());
+}
+
+#[tokio::test]
+async fn a_role_that_may_not_act_on_a_sandbox_does_not_reach_it() {
+    let (server, api) = sandbox("").await;
+    let (code, out) = run(&api, &["sandbox", "files", "ls", SANDBOX, "/home/user"]).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("may not act on this Sandbox"), "{out}");
+    assert_eq!(calls(&server).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_sandbox_command_written_wrongly_reaches_no_api() {
+    let (server, api) = sandbox("token-123").await;
+    for words in [
+        format!("sandbox exec {SANDBOX} ls"),
+        format!("sandbox exec {SANDBOX}"),
+        "sandbox exec not-an-id -- ls".to_string(),
+        format!("sandbox files ls {SANDBOX}"),
+        format!("sandbox files ls {SANDBOX} /tmp --depth 99"),
+        format!("sandbox files rm {SANDBOX} /tmp/x"),
+        "sandbox files stat not-an-id /tmp".to_string(),
+        format!("sandbox files mkdir {SANDBOX} /tmp/d --filter path"),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 2, "{words}: {out}");
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
 }

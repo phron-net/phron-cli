@@ -1,6 +1,7 @@
 //! The API's WebSockets to a Server (SSH tunnel, serial console, screen): a stream of bytes, through an HTTP proxy when the
 //! environment names one.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cli_engine::CliCoreError;
@@ -35,6 +36,8 @@ pub enum End {
     Left,
     /// There was nothing more to send.
     InputEnded,
+    /// The connection was cut: the API said nothing about closing it.
+    Dropped,
 }
 
 /// Opens the WebSocket at `path` of the API, signed in. `what` names it in a refusal.
@@ -239,6 +242,8 @@ where
     O: AsyncWrite + Unpin,
 {
     let (mut sink, mut stream) = socket.split();
+    // A cut after everything was sent is the end of a finished session.
+    let input_ended = AtomicBool::new(false);
 
     let send = async {
         let mut ping = tokio::time::interval(PING_EVERY);
@@ -271,6 +276,7 @@ where
                 }
             }
         }
+        input_ended.store(true, Ordering::Relaxed);
         tokio::time::sleep(linger).await;
         let _ = sink.close().await;
         End::InputEnded
@@ -283,10 +289,15 @@ where
                 Ok(Message::Text(text)) => text.as_bytes(),
                 Ok(Message::Close(frame)) => return closed(frame.as_ref()),
                 Ok(_) => continue,
-                Err(
-                    WsError::ConnectionClosed
-                    | WsError::Protocol(ProtocolError::ResetWithoutClosingHandshake),
-                ) => break,
+                Err(WsError::ConnectionClosed) => break,
+                Err(WsError::Protocol(ProtocolError::ResetWithoutClosingHandshake)) => {
+                    let finished = input_ended.load(Ordering::Relaxed);
+                    return Ok(if finished {
+                        End::InputEnded
+                    } else {
+                        End::Dropped
+                    });
+                }
                 Err(e) => return Err(error("unavailable", format!("the session broke: {e}"))),
             };
             output.write_all(bytes).await?;
@@ -384,6 +395,30 @@ mod tests {
             panic!("a plain answer to a TLS handshake was taken");
         };
         assert!(failed.to_string().contains("did not answer"), "{failed}");
+    }
+
+    #[tokio::test]
+    async fn a_cut_connection_is_told_apart_from_a_close() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            // Dropped with no close frame.
+            drop(tokio_tungstenite::accept_async(stream).await.unwrap());
+        });
+        let (tokens, _) = tunnel(1000, "").await;
+        let api = Api::new(Config {
+            client_id: "id".to_string(),
+            client_secret: "secret".to_string(),
+            endpoint: format!("http://{address}"),
+            token_url: format!("{}/oauth/token", tokens.uri()),
+        })
+        .unwrap();
+        let socket = open(&api, "/sandboxes/x/ssh", "SSH").await.unwrap();
+        // Input that has not ended: its other end is held.
+        let (_held, input) = tokio::io::duplex(64);
+        let end = relay(socket, input, &mut Vec::new(), None, Duration::ZERO).await;
+        assert_eq!(end.unwrap(), End::Dropped);
     }
 
     #[tokio::test]

@@ -12,6 +12,9 @@ use crate::descriptors::PACKAGE;
 pub const USER_AGENT: &str = concat!("phron-cli/", env!("CARGO_PKG_VERSION"));
 const DEFAULT_ENDPOINT: &str = "https://api.phron.net";
 const DEFAULT_TOKEN_URL: &str = "https://api.phron.net/oauth/token";
+/// A Sandbox's own services are at this port of its address.
+const SANDBOX_DOMAIN: &str = "phronsandbox.com";
+const ENVD_PORT: u16 = 49983;
 
 /// A refusal or a failure, with a code a script can act on: exit status 1.
 pub fn error(code: &str, message: impl Into<String>) -> CliCoreError {
@@ -106,6 +109,8 @@ impl Server {
 pub struct Api {
     config: Arc<Config>,
     http: reqwest::Client,
+    sandbox_http: reqwest::Client,
+    sandbox_services: Option<String>,
     token: Arc<OnceCell<String>>,
 }
 
@@ -116,11 +121,51 @@ impl Api {
             .timeout(Duration::from_secs(120))
             .build()
             .map_err(|e| format!("the HTTP client cannot be set up: {e}"))?;
+        // A command in a Sandbox and a file transfer may run for long, so there is no deadline over the whole of one. A
+        // Sandbox is the customer's machine: nothing it answers sends its access token elsewhere.
+        let sandbox_http = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .connect_timeout(Duration::from_secs(60))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|e| format!("the HTTP client cannot be set up: {e}"))?;
         Ok(Self {
             config: Arc::new(config),
             http,
+            sandbox_http,
+            sandbox_services: None,
             token: Arc::new(OnceCell::new()),
         })
+    }
+
+    /// Reaches every Sandbox's own services at `url` instead of the Sandbox's address: a test's stand-in.
+    #[must_use]
+    pub fn with_sandbox_services_at(mut self, url: impl Into<String>) -> Self {
+        self.sandbox_services = Some(url.into());
+        self
+    }
+
+    /// The base URL of one Sandbox's own services.
+    pub fn sandbox_services(&self, id: &str) -> String {
+        self.sandbox_services
+            .clone()
+            .unwrap_or_else(|| format!("https://{ENVD_PORT}-{id}.{SANDBOX_DOMAIN}"))
+    }
+
+    /// The HTTP client for a Sandbox's own services.
+    pub fn sandbox_http(&self) -> &reqwest::Client {
+        &self.sandbox_http
+    }
+
+    /// `GET` of `path` of the API, signed in: for what is not an operation.
+    pub async fn get(&self, path: &str) -> Result<reqwest::Response, CliCoreError> {
+        let token = self.token().await?;
+        self.http
+            .get(format!("{}{path}", self.endpoint()))
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|e| error("unavailable", format!("could not reach the API: {e}")))
     }
 
     /// The API's base URL.

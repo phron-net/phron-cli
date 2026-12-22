@@ -168,6 +168,8 @@ pub fn group_help(path: &str) -> &'static str {
         "storage key" => "Access keys",
         "workspace" => "Workspaces",
         "cost" => "What Workspaces cost",
+        "sandbox" => "Sandboxes: run commands, work with files and connect with SSH",
+        "sandbox files" => "A Sandbox's files",
         _ => "",
     }
 }

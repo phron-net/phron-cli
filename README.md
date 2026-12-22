@@ -93,6 +93,25 @@ phron server scp ./backup.tar.gz debian@web:/var/backups/
 
 Phron's systems install your SSH keys for the system's login user (`debian`, `ubuntu` or `almalinux`), not for `root`.
 
+## Sandboxes
+
+A Sandbox is an isolated Linux environment, billed by the second while it runs. These commands work inside one:
+
+```sh
+phron sandbox exec "$ID" -- ls -la
+phron sandbox files upload "$ID" ./local.txt notes.txt
+phron sandbox files cat "$ID" notes.txt
+phron sandbox ssh "$ID"
+phron sandbox scp "$ID:notes.txt" .
+rsync -e "phron sandbox ssh" -r ./src "$ID:src"
+```
+
+`exec` prints the command's output as it comes and exits with the command's status; `--cwd DIR` and `--env NAME=VALUE` set its directory and variables. `files` also has `ls`, `stat`, `download`, `mkdir`, `mv`, `rm` and `watch`. A relative path starts in the Sandbox's home directory. `exec` and `files` need a Role that may act on the Sandbox.
+
+`ssh` and `scp` run your system's `ssh` and `scp` over the API. The Sandbox's host key is read from the API and checked; host key checking is never switched off. With no login named, the Sandbox picks its default account. Port and agent forwarding are not offered. An open connection ends within a minute when your access ends (a role change, or the API client deleted); a new client secret does not end it, so delete a client whose secret leaked.
+
+An open SSH connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together, and each `ssh`, `scp` or `rsync` takes one. A paused Sandbox is not woken: resume it first.
+
 ## `phron ssh-proxy`: SSH from a network with no IPv6
 
 A Phron Server has an IPv6 address, and an IPv4 address only if you added one. A typical CI runner has IPv4 only. `phron ssh-proxy` is an SSH `ProxyCommand` that carries the connection through the Phron API:

@@ -1,5 +1,6 @@
-//! The commands that hold a terminal or carry bytes (`ssh-proxy`, `server ssh`, `scp`, `console`, `vnc`). They are listed
-//! and documented like every other command, and end the process themselves: nothing of theirs is an API response to print.
+//! The commands that hold a terminal or carry bytes (`ssh-proxy`, `server ssh`, `scp`, `console`, `vnc`; those of a
+//! Sandbox are in [`crate::sandbox`]). They are listed and documented like every other command, and end the process
+//! themselves: nothing of theirs is an API response to print.
 
 use std::ffi::OsString;
 use std::future::Future;
@@ -13,13 +14,14 @@ use serde_json::{Map, Value, json};
 use tokio::net::{TcpListener, TcpStream};
 
 use crate::client::{Api, Server, error, usage};
+use crate::sandbox;
 use crate::tunnel::{self, End, Socket};
 
 /// Ctrl+], the byte that leaves the console (as in telnet).
 const LEAVE_CONSOLE: u8 = 0x1d;
 /// The options of ssh(1) and scp(1) that take a value, by their letters.
-const SSH_VALUE_FLAGS: &str = "BbcDEeFIiJLlmOoPpQRSWw";
-const SCP_VALUE_FLAGS: &str = "cFiJloPS";
+pub const SSH_VALUE_FLAGS: &str = "BbcDEeFIiJLlmOoPpQRSWw";
+pub const SCP_VALUE_FLAGS: &str = "cFiJloPS";
 
 /// The command line with a `--` before what goes to ssh or scp: several of their options (`-o`, `-i`) are also flags of
 /// phron's own, and must reach them as typed. ssh and scp have no `--long` options, so those stay phron's.
@@ -29,19 +31,24 @@ pub fn arguments(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
     if let Some(program) = args.first_mut() {
         *program = "phron".into();
     }
-    let Some((start, command)) = args.windows(2).enumerate().find_map(|(i, pair)| {
+    // Only what stands before a `--` is phron's to read: after it, `server ssh` may be words of a command in a Sandbox.
+    let own = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let Some((start, server_ssh)) = args[..own].windows(2).enumerate().find_map(|(i, pair)| {
+        let group = pair[0].to_str()?;
         let command = pair[1].to_str()?;
-        (pair[0] == "server" && matches!(command, "ssh" | "scp"))
-            .then(|| (i + 2, command.to_string()))
+        (matches!(group, "server" | "sandbox") && matches!(command, "ssh" | "scp"))
+            .then(|| (i + 2, group == "server" && command == "ssh"))
     }) else {
         return args;
     };
     let word = |i: usize| args.get(i).and_then(|a| a.to_str());
-    // After the Server for ssh, which comes first; at once for scp, whose options come before its operands.
-    let at = match command.as_str() {
-        "ssh" if word(start).is_some_and(|server| !server.starts_with('-')) => start + 1,
-        "ssh" => return args,
-        _ => start,
+    // After the Server for `server ssh`, which comes first; at once for the others, whose options may come before.
+    let at = if !server_ssh {
+        start
+    } else if word(start).is_some_and(|server| !server.starts_with('-')) {
+        start + 1
+    } else {
+        return args;
     };
     if word(at).is_some_and(|next| next != "-h" && !next.starts_with("--")) {
         args.insert(at, "--".into());
@@ -53,14 +60,21 @@ pub fn arguments(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
 pub fn ssh_proxy(api: Api) -> RuntimeCommandSpec {
     let spec = spec(
         "ssh-proxy",
-        "Carry SSH to a Server through the API, for a network with no IPv6 (an SSH ProxyCommand)",
+        "Carry SSH to a Server or a Sandbox through the API (an SSH ProxyCommand)",
     )
     .with_arg(
         Arg::new("server")
             .long("server")
-            .required(true)
+            .required_unless_present("sandbox")
+            .conflicts_with("sandbox")
             .value_name("SERVER_ID")
             .help("The Server's ID"),
+    )
+    .with_arg(
+        Arg::new("sandbox")
+            .long("sandbox")
+            .value_name("SANDBOX_ID")
+            .help("The Sandbox's ID, instead of --server"),
     )
     .with_arg(
         Arg::new("port")
@@ -72,6 +86,9 @@ pub fn ssh_proxy(api: Api) -> RuntimeCommandSpec {
     session(spec, move |context| {
         let api = api.clone();
         async move {
+            if context.args.contains_key("sandbox") {
+                return sandbox_proxy(&api, &text(&context.args, "sandbox")).await;
+            }
             let server = text(&context.args, "server");
             if uuid::Uuid::parse_str(&server).is_err() {
                 return Err(usage("--server must be the Server's ID (a UUID)"));
@@ -98,6 +115,35 @@ pub fn ssh_proxy(api: Api) -> RuntimeCommandSpec {
             Ok(0)
         }
     })
+}
+
+/// SSH to a Sandbox. Every end of the connection says why, as a line a person reads in ssh's output.
+async fn sandbox_proxy(api: &Api, id: &str) -> cli_engine::Result<i32> {
+    if !sandbox::is_id(id) {
+        return Err(usage("--sandbox must be the Sandbox's ID (a UUID)"));
+    }
+    let socket = tunnel::open(api, &format!("/sandboxes/{id}/ssh"), "SSH to a Sandbox").await?;
+    let end = tunnel::relay(
+        socket,
+        tokio::io::stdin(),
+        tokio::io::stdout(),
+        None,
+        Duration::from_secs(2),
+    )
+    .await;
+    match end {
+        Ok(End::Dropped) => {
+            eprintln!(
+                "phron: the connection was lost, for example because the API restarted. Connect again."
+            );
+            Ok(1)
+        }
+        Ok(_) => Ok(0),
+        Err(e) => {
+            eprintln!("phron: {}", sandbox::with_resume_hint(&e.to_string(), id));
+            Ok(1)
+        }
+    }
 }
 
 /// `phron server bmc show`: the virtual BMC as the Server states it, never a password.
@@ -418,7 +464,7 @@ fn spec(name: &str, short: &str) -> CommandSpec {
 }
 
 /// A command that does its own input and output, then exits with the status `run` gives.
-fn session<F, Fut>(spec: CommandSpec, run: F) -> RuntimeCommandSpec
+pub fn session<F, Fut>(spec: CommandSpec, run: F) -> RuntimeCommandSpec
 where
     F: Fn(CommandContext) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = cli_engine::Result<i32>> + Send + 'static,
@@ -444,7 +490,7 @@ fn server_arg() -> Arg {
         .help("The Server, by ID or name")
 }
 
-fn text(args: &Map<String, Value>, name: &str) -> String {
+pub fn text(args: &Map<String, Value>, name: &str) -> String {
     args.get(name)
         .and_then(Value::as_str)
         .unwrap_or_default()
@@ -452,7 +498,7 @@ fn text(args: &Map<String, Value>, name: &str) -> String {
 }
 
 /// An argument that takes several values: one is given as a string, more as an array.
-fn list(args: &Map<String, Value>, name: &str) -> Vec<String> {
+pub fn list(args: &Map<String, Value>, name: &str) -> Vec<String> {
     match args.get(name) {
         Some(Value::String(one)) => vec![one.clone()],
         Some(Value::Array(many)) => many
@@ -494,7 +540,7 @@ async fn reachable(api: &Api, reference: &str) -> cli_engine::Result<Server> {
     Ok(server)
 }
 
-fn split_login(target: &str) -> (Option<&str>, &str) {
+pub fn split_login(target: &str) -> (Option<&str>, &str) {
     match target.split_once('@') {
         Some((login, server)) => (Some(login), server),
         None => (None, target),
@@ -504,7 +550,7 @@ fn split_login(target: &str) -> (Option<&str>, &str) {
 /// The arguments of ssh or scp as their options, each with its value, and the rest. An option may come among the rest.
 /// With `command` (ssh), the first operand starts the remote command, and it and everything after it are the rest, as ssh
 /// itself reads them. A `--` ends the options.
-fn split_args(args: &[String], value_flags: &str, command: bool) -> (Vec<String>, Vec<String>) {
+pub fn split_args(args: &[String], value_flags: &str, command: bool) -> (Vec<String>, Vec<String>) {
     let mut options = Vec::new();
     let mut rest = Vec::new();
     let mut i = 0;
@@ -542,15 +588,16 @@ fn needs_value(flags: &str, value_flags: &str) -> bool {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct Remote {
-    user: Option<String>,
-    server: String,
-    path: String,
+pub struct Remote {
+    pub user: Option<String>,
+    /// The Server, or the Sandbox, as typed.
+    pub server: String,
+    pub path: String,
 }
 
 /// An scp operand that names a Server, `[user@]<server>:<path>`. scp's own rule decides it: a colon before any slash names
 /// a host, and any other operand is a local path.
-fn remote_operand(operand: &str) -> Option<Remote> {
+pub fn remote_operand(operand: &str) -> Option<Remote> {
     let (host, path) = operand.split_once(':')?;
     if host.contains('/') {
         return None;
@@ -572,14 +619,19 @@ fn scp_operand(remote: &Remote, address: &str) -> String {
     }
 }
 
-fn own_path() -> cli_engine::Result<String> {
+pub fn own_path() -> cli_engine::Result<String> {
     Ok(std::env::current_exe()?.to_string_lossy().into_owned())
 }
 
 /// The ssh option that runs this program's `ssh-proxy` to the Server. ssh runs a `ProxyCommand` through a shell and
 /// expands `%` tokens in it, so the path is quoted for the shell and each `%` doubled.
 fn proxy_option(program: &str, server_id: &str) -> String {
-    let command = format!("{} ssh-proxy --server {server_id}", shell_quote(program));
+    proxy_command(program, &format!("--server {server_id}"))
+}
+
+/// The ssh option that runs this program's `ssh-proxy` with `target`.
+pub fn proxy_command(program: &str, target: &str) -> String {
+    let command = format!("{} ssh-proxy {target}", shell_quote(program));
     format!("ProxyCommand={}", command.replace('%', "%%"))
 }
 
@@ -591,7 +643,7 @@ fn shell_quote(word: &str) -> String {
     }
 }
 
-fn run_child(program: &str, argv: &[String]) -> cli_engine::Result<i32> {
+pub fn run_child(program: &str, argv: &[String]) -> cli_engine::Result<i32> {
     std::process::Command::new(program)
         .args(argv)
         .status()
@@ -679,6 +731,23 @@ mod tests {
             ),
             ("phron server scp --help", "phron server scp --help"),
             ("phron server list -o json", "phron server list -o json"),
+            (
+                "phron sandbox ssh id uptime",
+                "phron sandbox ssh -- id uptime",
+            ),
+            (
+                "phron sandbox ssh -l root id rsync --server",
+                "phron sandbox ssh -- -l root id rsync --server",
+            ),
+            (
+                "phron sandbox scp -r a id:b",
+                "phron sandbox scp -- -r a id:b",
+            ),
+            ("phron sandbox ssh --help", "phron sandbox ssh --help"),
+            (
+                "phron sandbox exec id -- echo server ssh web -v",
+                "phron sandbox exec id -- echo server ssh web -v",
+            ),
         ] {
             let typed: Vec<&str> = typed.split(' ').collect();
             assert_eq!(line(&typed).join(" "), read);

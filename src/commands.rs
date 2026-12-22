@@ -18,6 +18,7 @@ use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::guard;
 use crate::ops::{OPS, Op, group_help};
+use crate::sandbox;
 use crate::sessions;
 
 /// Flags the framework takes on every command (and `--yes`): a request field of the same name is typed `--request-<name>`.
@@ -103,12 +104,29 @@ pub fn cli(api: Api) -> Result<Cli, String> {
         .commands
         .push(sessions::bmc_show(api.clone()));
 
+    let sandboxes = root.groups.entry("sandbox".to_string()).or_default();
+    sandboxes.commands.extend(sandbox::commands(api.clone()));
+    sandboxes
+        .groups
+        .entry("files".to_string())
+        .or_default()
+        .commands
+        .extend(sandbox::file_commands(api.clone()));
+
     let answering: HashSet<String> = OPS.iter().map(|op| op.command.replace(' ', ":")).collect();
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
         .with_long(ABOUT)
         .with_pre_run(Arc::new(
             move |middleware: &mut Middleware, path: &str, _args: &ValueMap| {
-                answer::before(middleware, answering.contains(path))
+                let answers = answering.contains(path);
+                // What `sandbox files` answers is not a list the framework can filter, and it would say so only after the
+                // change was made.
+                if !answers && path.starts_with("sandbox:") && !middleware.filter.is_empty() {
+                    return Err(usage(
+                        "--filter keeps items of a list, and this command answers none: use --expr",
+                    ));
+                }
+                answer::before(middleware, answers)
             },
         ))
         .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
@@ -394,7 +412,7 @@ fn convert(field: &Field, given: &Value) -> cli_engine::Result<Value> {
 }
 
 /// Asks at the terminal before something destructive; with no terminal to ask on, `--yes` is the only way.
-fn confirm(command: &str) -> cli_engine::Result<()> {
+pub fn confirm(command: &str) -> cli_engine::Result<()> {
     if !(std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
         return Err(unconfirmed(format!(
             "`phron {command}` deletes or takes something away: pass --yes to do it, or --dry-run to see the request"

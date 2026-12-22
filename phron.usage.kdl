@@ -14,7 +14,7 @@ Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wr
     flags             Inspect declared feature flags
 
   Commands:
-    ssh-proxy         Carry SSH to a Server through the API, for a network with no IPv6 (an SSH ProxyCommand)
+    ssh-proxy         Carry SSH to a Server or a Sandbox through the API (an SSH ProxyCommand)
     version           Print the version
 
   Resources:
@@ -27,6 +27,7 @@ Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wr
     location          Server locations
     os                Operating systems
     private-network   Private networks
+    sandbox           Sandboxes: run commands, work with files and connect with SSH
     server            Servers: create, power, resize, back up and delete
     ssh-key           SSH keys
     storage           Object Storage
@@ -861,6 +862,102 @@ settings from the guest, where cloud-init configured it.
 """#
         arg <PRIVATE_NETWORK_ID> help=""
         arg <SERVER_ID> help=""
+    }
+}
+cmd sandbox help="Sandboxes: run commands, work with files and connect with SSH" {
+    cmd files help="A Sandbox's files" {
+        cmd ls help="List a directory in a Sandbox" {
+            flag --depth help="How many levels to list, 1 to 16; 1 lists the directory's own entries" default="1" {
+                arg <N>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="The directory, in the Sandbox"
+        }
+        cmd stat help="Show one file or directory in a Sandbox" {
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="The entry, in the Sandbox"
+        }
+        cmd cat help="Write a file of a Sandbox to standard output" {
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="The file, in the Sandbox"
+        }
+        cmd upload help="Send a local file to a Sandbox, replacing what was there" {
+            arg <ID> help="The Sandbox's ID"
+            arg <LOCAL> help="The local file; - reads standard input"
+            arg <REMOTE> help="The file in the Sandbox"
+        }
+        cmd download help="Read a file of a Sandbox into a local file" {
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <ID> help="The Sandbox's ID"
+            arg <REMOTE> help="The file in the Sandbox"
+            arg <LOCAL> help="The local file; - writes standard output"
+        }
+        cmd mkdir help="Make a directory in a Sandbox" {
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="The directory, in the Sandbox"
+        }
+        cmd mv help="Move or rename a file or directory in a Sandbox" {
+            arg <ID> help="The Sandbox's ID"
+            arg <FROM> help="What to move, in the Sandbox"
+            arg <TO> help="Where to, in the Sandbox"
+        }
+        cmd rm help="Remove a file or directory of a Sandbox" {
+            flag --yes help="Do it without asking"
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="What to remove, in the Sandbox"
+        }
+        cmd watch help="Print each change under a path of a Sandbox until interrupted" {
+            flag --recursive help="Also the entries below the directories under PATH, up to 10,000 entries"
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <ID> help="The Sandbox's ID"
+            arg <PATH> help="The directory, in the Sandbox"
+        }
+    }
+    cmd exec help="Run a command in a Sandbox, print its output as it comes and exit with its status" {
+        long_help #"""
+phron sandbox exec ID [--cwd DIR] [--env NAME=VALUE ...] -- COMMAND [ARG ...]
+
+The command's standard input is empty. Its exit status is phron's (1 when it was killed). It starts in the Sandbox's home directory unless --cwd names another. It runs in the Sandbox, so stopping phron does not stop it. It needs a Role that may act on the Sandbox.
+"""#
+        flag --cwd help="The directory the command starts in; the Sandbox's default when left out" {
+            arg <DIR>
+        }
+        flag --env help="A variable for the command; repeat for more" var=#true {
+            arg "<NAME=VALUE>"
+        }
+        arg <ID> help="The Sandbox's ID"
+        arg "<-- COMMAND>" help="The command and its arguments, after --"
+    }
+    cmd ssh help="Run ssh to a Sandbox, with its host key checked" {
+        long_help #"""
+phron sandbox ssh [ssh options] [user@]ID [-- ssh options] [command]
+
+Runs your system's ssh over the API. The Sandbox's host key is read from the API and checked. With no login named, the Sandbox picks its default account. Port and agent forwarding are not offered. For rsync: rsync -e "phron sandbox ssh" SRC ID:PATH
+
+An open connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together. A paused Sandbox is not woken: resume it first. An open connection ends within a minute when your access ends; a new client secret does not end it, so delete a client whose secret leaked.
+"""#
+        arg <ARGS> help="Options of ssh, [user@]ID, then the command to run" double_dash=automatic
+    }
+    cmd scp help="Copy files to or from a Sandbox with scp" {
+        long_help #"""
+phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path
+
+Runs your system's scp over the API. An operand in the Sandbox is written [user@]ID:path. What `phron sandbox ssh --help` says about the host key, logins and billing holds here too.
+"""#
+        arg <ARGS> help="Options of scp, then the sources and the target" double_dash=automatic
     }
 }
 cmd server help="Servers: create, power, resize, back up and delete" {
@@ -2203,9 +2300,12 @@ Source, an active API Key, Object Storage).
         arg <WORKSPACE_ID> help=""
     }
 }
-cmd ssh-proxy help="Carry SSH to a Server through the API, for a network with no IPv6 (an SSH ProxyCommand)" {
-    flag --server help="The Server's ID" required=#true {
+cmd ssh-proxy help="Carry SSH to a Server or a Sandbox through the API (an SSH ProxyCommand)" {
+    flag --server help="The Server's ID" {
         arg <SERVER_ID>
+    }
+    flag --sandbox help="The Sandbox's ID, instead of --server" {
+        arg <SANDBOX_ID>
     }
     flag --port help="The Server's port (the tunnel allows 22)" default="22" {
         arg <port>
