@@ -8,7 +8,7 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, value_parser};
 use cli_engine::{
     BuildInfo, Cli, CliConfig, CommandContext, CommandResult, CommandSpec, GroupSpec, Module,
-    RuntimeCommandSpec, RuntimeGroupSpec, SchemaInfo, Tier,
+    RuntimeCommandSpec, RuntimeGroupSpec, SchemaInfo, TableColumn, Tier,
 };
 use serde_json::{Map, Value, json};
 
@@ -134,11 +134,8 @@ fn summary(help: &str) -> String {
 }
 
 fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandSpec {
-    let mut short = summary(&method.help);
-    if short.is_empty() {
-        short = op.command.to_string();
-    }
-    let mut spec = CommandSpec::new(leaf, short)
+    let mut spec = CommandSpec::new(leaf, summary(&method.help))
+        .with_view(view(&method, op.tier))
         .with_long(method.help.clone())
         .with_system("phron")
         .no_auth(true)
@@ -195,6 +192,33 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
         let method = method.clone();
         async move { run(api, method, op, context).await }
     })
+}
+
+/// What a person is shown of the answer. A read shows its lists even when they are empty; a change also has what `--dry-run` shows and
+/// the reverse DNS name [`guard::show_reverse_dns`] reads.
+fn view(method: &Method, tier: Tier) -> Vec<TableColumn> {
+    let mut columns = method.view.clone();
+    if tier == Tier::Read {
+        for column in &mut columns {
+            if method.lists.contains(&column.field) {
+                column.hide_when_empty = false;
+            }
+        }
+        return columns;
+    }
+    for (field, header) in [
+        ("dry_run", "Dry run"),
+        ("method", "Method"),
+        ("url", "URL"),
+        ("request", "Request"),
+        ("serverId", "Server ID"),
+        ("ipv6ReverseDns", "IPv6 reverse DNS"),
+    ] {
+        if !columns.iter().any(|column| column.field == field) {
+            columns.push(TableColumn::new(field, header).hide_when_empty(true));
+        }
+    }
+    columns
 }
 
 /// The id of a field's argument, kept apart from the framework's own ids.
@@ -447,10 +471,16 @@ async fn run(
             Value::String(uuid::Uuid::new_v4().to_string()),
         );
     }
-    let response = if guard::is_paged(op.rpc, &request) {
+    let mut response = if guard::is_paged(op.rpc, &request) {
         guard::all_pages(&api, op.rpc, request).await?
     } else {
         api.call(op.rpc, &Value::Object(request)).await?
     };
+    // The API leaves an empty list out; whoever reads the answer is told there is one, and that it is empty.
+    if let Some(answer) = response.as_object_mut() {
+        for list in &method.lists {
+            answer.entry(list.clone()).or_insert_with(|| json!([]));
+        }
+    }
     Ok(CommandResult::new(response))
 }

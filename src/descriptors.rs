@@ -1,4 +1,5 @@
-//! The public API as the embedded descriptor set describes it: every operation, its request fields and their comments.
+//! The public API as the embedded descriptor set describes it: every operation, its request fields and their comments, and how its
+//! answer is laid out for a person.
 
 use std::collections::HashMap;
 
@@ -8,6 +9,7 @@ use buffa_descriptor::generated::descriptor::{
     DescriptorProto, EnumDescriptorProto, FieldDescriptorProto, FileDescriptorProto,
     FileDescriptorSet,
 };
+use cli_engine::{Alignment, TableColumn};
 use serde_json::{Map, Value, json};
 
 const DESCRIPTORS: &[u8] = include_bytes!("../api/phron.binpb");
@@ -22,6 +24,8 @@ const MESSAGE_FIELD: i32 = 2;
 const SERVICE_METHOD: i32 = 2;
 /// How deep the fields of a message typed as JSON are described.
 const SHAPE_DEPTH: usize = 4;
+/// Long texts: a table that is too wide for the terminal loses its last columns first, so these come late.
+const LONG: &[&str] = &["public_key", "description", "user_data"];
 
 /// What a request field takes on the command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +67,10 @@ pub struct Method {
     pub name: String,
     pub help: String,
     pub fields: Vec<Field>,
+    /// The answer's fields as a person reads them in a terminal.
+    pub view: Vec<TableColumn>,
+    /// The answer's lists, by JSON name: the API leaves an empty one out.
+    pub lists: Vec<String>,
 }
 
 /// Every operation of the public API.
@@ -83,17 +91,21 @@ pub fn methods() -> Result<Vec<Method>, String> {
                 let Some(request) = types.messages.get(input) else {
                     return Err(format!("{method_name}: no description of {input}"));
                 };
+                let output = method.output_type.as_deref().unwrap_or_default();
+                let help = comment(
+                    file,
+                    &[
+                        FILE_SERVICE,
+                        index(service_index),
+                        SERVICE_METHOD,
+                        index(method_index),
+                    ],
+                );
                 methods.push(Method {
                     name: format!("{service_name}/{method_name}"),
-                    help: comment(
-                        file,
-                        &[
-                            FILE_SERVICE,
-                            index(service_index),
-                            SERVICE_METHOD,
-                            index(method_index),
-                        ],
-                    ),
+                    help: described(method_name, &help),
+                    view: types.view(output, 0),
+                    lists: types.lists(output),
                     fields: request
                         .message
                         .field
@@ -139,6 +151,55 @@ fn comment(file: &FileDescriptorProto, path: &[i32]) -> String {
         .join("\n")
         .trim()
         .to_string()
+}
+
+/// An operation's comment without its name in front: `ListServers lists ...` is `Lists ...`. One without a comment is its name in
+/// words.
+fn described(method: &str, comment: &str) -> String {
+    if comment.is_empty() {
+        return capitalized(
+            &screaming_snake(method)
+                .to_ascii_lowercase()
+                .replace('_', " "),
+        );
+    }
+    comment
+        .strip_prefix(method)
+        .and_then(|rest| rest.strip_prefix(char::is_whitespace))
+        .map_or_else(|| comment.to_string(), capitalized)
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// `ipv4_address_id` as `IPv4 address ID`.
+fn heading(name: &str) -> String {
+    let words: Vec<&str> = name
+        .split('_')
+        .map(|word| match word {
+            "id" => "ID",
+            "ids" => "IDs",
+            "ip" => "IP",
+            "ipv4" => "IPv4",
+            "ipv6" => "IPv6",
+            "ssh" => "SSH",
+            "url" => "URL",
+            "vcpus" => "vCPUs",
+            "gib" => "GiB",
+            "dns" => "DNS",
+            other => other,
+        })
+        .collect();
+    let text = words.join(" ");
+    if text.starts_with("vCPU") {
+        text
+    } else {
+        capitalized(&text)
+    }
 }
 
 struct Message<'a> {
@@ -241,6 +302,59 @@ impl<'a> Types<'a> {
             optional: field.proto3_optional == Some(true),
             help,
         }
+    }
+
+    /// The fields of the message `type_name` as columns, the ones that identify it first and its lists and messages last.
+    fn view(&self, type_name: &str, depth: usize) -> Vec<TableColumn> {
+        let Some(message) = self.messages.get(type_name) else {
+            return Vec::new();
+        };
+        let mut columns: Vec<(u8, TableColumn)> = message
+            .message
+            .field
+            .iter()
+            .map(|field| {
+                let described = self.field(field, String::new());
+                let mut column = TableColumn::new(described.json, heading(&described.name))
+                    .hide_when_empty(true)
+                    .essential(matches!(described.name.as_str(), "id" | "name"));
+                if matches!(
+                    described.kind,
+                    Kind::Int32 | Kind::Uint32 | Kind::Int64 | Kind::Uint64 | Kind::Float
+                ) {
+                    column = column.align(Alignment::Right);
+                }
+                let mut rank = u8::from(LONG.contains(&described.name.as_str()));
+                if described.repeated || described.kind == Kind::Json {
+                    rank = 2;
+                }
+                if described.kind == Kind::Json && depth < SHAPE_DEPTH {
+                    let nested =
+                        self.view(field.type_name.as_deref().unwrap_or_default(), depth + 1);
+                    let is_map = described
+                        .shape
+                        .is_some_and(|shape| shape.get("additionalProperties").is_some());
+                    if !nested.is_empty() && !is_map {
+                        column = column.nested(nested);
+                    }
+                }
+                (rank, column)
+            })
+            .collect();
+        columns.sort_by_key(|(rank, _)| *rank);
+        columns.into_iter().map(|(_, column)| column).collect()
+    }
+
+    /// The JSON names of the lists directly in the message `type_name`.
+    fn lists(&self, type_name: &str) -> Vec<String> {
+        self.messages
+            .get(type_name)
+            .into_iter()
+            .flat_map(|message| &message.message.field)
+            .map(|field| self.field(field, String::new()))
+            .filter(|field| field.repeated)
+            .map(|field| field.json)
+            .collect()
     }
 
     /// The JSON Schema of the message `type_name`.
@@ -384,6 +498,27 @@ mod tests {
         let force = stop.fields.iter().find(|f| f.name == "force").unwrap();
         assert_eq!(force.kind, Kind::Bool);
         assert!(methods.iter().any(|m| !m.help.is_empty()));
+    }
+
+    #[test]
+    fn a_comment_is_read_without_the_operations_name() {
+        assert_eq!(
+            described("ListServers", "ListServers lists the Servers."),
+            "Lists the Servers."
+        );
+        assert_eq!(described("ListServers", "Every Server."), "Every Server.");
+        assert_eq!(
+            described("GetCustomOperatingSystem", ""),
+            "Get custom operating system"
+        );
+        assert!(methods().unwrap().iter().all(|m| !m.help.is_empty()));
+    }
+
+    #[test]
+    fn a_heading_is_the_fields_name_in_words() {
+        assert_eq!(heading("ipv4_address_id"), "IPv4 address ID");
+        assert_eq!(heading("created_at"), "Created at");
+        assert_eq!(heading("max_vcpus"), "Max vCPUs");
     }
 
     #[test]

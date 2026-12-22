@@ -40,9 +40,13 @@ async fn answer(server: &MockServer, rpc: &str, status: u16, body: Value) {
 }
 
 async fn run(api: &Api, args: &[&str]) -> (i32, String) {
+    run_as(api, args, "json").await
+}
+
+async fn run_as(api: &Api, args: &[&str], format: &str) -> (i32, String) {
     let mut line = vec!["phron"];
     line.extend(args);
-    line.extend(["--output", "json"]);
+    line.extend(["--output", format]);
     let output = cli(api.clone()).unwrap().run(line).await;
     (output.exit_code, output.rendered)
 }
@@ -72,6 +76,51 @@ async fn a_read_command_prints_what_the_api_answers() {
     let (code, out) = run(&api, &["server", "list"]).await;
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("web"), "{out}");
+}
+
+#[tokio::test]
+async fn a_person_is_shown_a_list_as_a_table() {
+    let (server, api) = server().await;
+    let key = json!({"id": ID, "name": "laptop", "fingerprint": "SHA256:x", "publicKey": "ssh-ed25519 AAAA"});
+    answer(
+        &server,
+        "ServerService/ListSshKeys",
+        200,
+        json!({"sshKeys": [key]}),
+    )
+    .await;
+    let (code, shown) = run_as(&api, &["ssh-key", "list"], "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(!shown.contains('{'), "{shown}");
+    let lines: Vec<&str> = shown.lines().collect();
+    let heads = lines
+        .iter()
+        .position(|l| l.contains("ID") && l.contains("Name"));
+    let row = lines
+        .iter()
+        .position(|l| l.contains(ID) && l.contains("laptop"));
+    assert!(heads.is_some() && heads < row, "{shown}");
+}
+
+#[tokio::test]
+async fn an_empty_list_is_an_empty_list() {
+    let (server, api) = server().await;
+    answer(&server, "ServerService/ListServers", 200, json!({})).await;
+    let (_, printed) = run(&api, &["server", "list"]).await;
+    let printed: Value = serde_json::from_str(&printed).unwrap();
+    assert_eq!(printed["data"]["servers"], json!([]));
+    let (_, shown) = run_as(&api, &["server", "list"], "human").await;
+    assert!(shown.contains("(no results)"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_person_is_shown_what_a_dry_run_would_send() {
+    let (_server, api) = server().await;
+    let args = ["ssh-key", "delete", ID, "--dry-run"];
+    let (code, shown) = run_as(&api, &args, "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("ServerService/DeleteSshKey"), "{shown}");
+    assert!(shown.contains(ID), "{shown}");
 }
 
 #[tokio::test]
