@@ -19,6 +19,8 @@ The command line signs in as an API client of your Organization, made on the con
 
 The API client's Role decides what it may do, and a refusal is the API's own.
 
+Each command signs in once, and the sign-in takes 30 requests a minute from one address: a script that runs more commands than that has to wait and retry.
+
 ## Commands
 
 | Group | What it works with |

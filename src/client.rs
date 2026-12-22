@@ -234,6 +234,12 @@ impl Api {
             .await
             .map_err(|e| error("unavailable", format!("the token request failed: {e}")))?;
         let status = response.status();
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return Err(error(
+                "resource_exhausted",
+                "too many sign-ins from this address; wait a minute and run the command again",
+            ));
+        }
         if !status.is_success() {
             return Err(error(
                 "unauthenticated",
