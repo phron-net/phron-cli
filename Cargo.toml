@@ -1,0 +1,28 @@
+[package]
+name = "phron"
+version = "0.9.0"
+edition = "2024"
+description = "Command-line interface for Phron (https://phron.net)"
+license = "Apache-2.0"
+repository = "https://github.com/phron-net/phron-cli"
+publish = false
+
+[dependencies]
+# The descriptors of the public API, read at startup.
+buffa = "0.9"
+buffa-descriptor = "0.9"
+clap = { version = "4.5", features = ["std", "string"] }
+# Command framework on clap: JSON when piped, --schema, search, --dry-run, read/mutate/destructive tiers.
+cli-engine = "0.10.10"
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+wiremock = "0.6"
+
+[profile.release]
+lto = true
+strip = true
