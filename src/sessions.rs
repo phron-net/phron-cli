@@ -23,8 +23,12 @@ const SCP_VALUE_FLAGS: &str = "cFiJloPS";
 
 /// The command line with a `--` before what goes to ssh or scp: several of their options (`-o`, `-i`) are also flags of
 /// phron's own, and must reach them as typed. ssh and scp have no `--long` options, so those stay phron's.
+/// The program's own name is always `phron`: the framework takes another one, as of a renamed file, for an unknown command.
 pub fn arguments(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
     let mut args: Vec<OsString> = args.into_iter().collect();
+    if let Some(program) = args.first_mut() {
+        *program = "phron".into();
+    }
     let Some((start, command)) = args.windows(2).enumerate().find_map(|(i, pair)| {
         let command = pair[1].to_str()?;
         (pair[0] == "server" && matches!(command, "ssh" | "scp"))

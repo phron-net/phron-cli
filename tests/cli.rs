@@ -367,6 +367,16 @@ async fn exit_statuses_do_not_depend_on_the_words_of_a_refusal() {
 }
 
 #[tokio::test]
+async fn it_runs_under_whatever_name_its_file_has() {
+    let (_server, api) = server().await;
+    for file in ["phron-0.9.0", "/opt/tools/phron_linux", "phron.exe"] {
+        let line = arguments([file, "version"].map(Into::into));
+        let output = cli(api.clone()).unwrap().run(line).await;
+        assert_eq!(output.exit_code, 0, "{file}: {}", output.rendered);
+    }
+}
+
+#[tokio::test]
 async fn version_prints_the_version_alone() {
     let (_server, api) = server().await;
     let (code, out) = run(&api, &["version"]).await;
