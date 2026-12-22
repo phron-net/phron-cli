@@ -361,7 +361,7 @@ async fn a_forced_restart_cuts_the_power_then_starts() {
 
 #[tokio::test]
 async fn a_forced_restart_previews_the_stop_and_the_start() {
-    let api = MockServer::start().await;
+    let (_server, api) = server().await;
     let (code, out) = run(&api, &["server", "restart", ID, "--force", "--dry-run"]).await;
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("ServerService/StartServer"), "{out}");
