@@ -18,16 +18,18 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
           rustup default stable
-      - name: lock the dependencies if nothing has yet
-        run: test -f Cargo.lock || cargo generate-lockfile
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cargo-lock
-          path: Cargo.lock
-          retention-days: 7
       - name: fmt
         run: cargo fmt --all --check
       - name: clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
       - name: tests
-        run: cargo test --locked
+        run: cargo test
+      # A changed manifest is built with the lockfile it needs, which is then committed from the artifact.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lockfile
+          path: Cargo.lock
+          retention-days: 7
+      - name: the committed lockfile is current
+        run: git diff --exit-code --stat Cargo.lock
