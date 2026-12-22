@@ -359,6 +359,15 @@ async fn a_forced_restart_cuts_the_power_then_starts() {
     );
 }
 
+#[tokio::test]
+async fn a_forced_restart_previews_the_stop_and_the_start() {
+    let api = MockServer::start().await;
+    let (code, out) = run(&api, &["server", "restart", ID, "--force", "--dry-run"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("ServerService/StartServer"), "{out}");
+    assert!(!out.contains("RebootServer"), "{out}");
+}
+
 /// The documented statuses: 1 for a refusal, 2 for a command written wrongly, whatever the message says.
 #[tokio::test]
 async fn exit_statuses_do_not_depend_on_the_words_of_a_refusal() {

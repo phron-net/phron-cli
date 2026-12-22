@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+- Built on `github.com/phron-net/api` v0.111.0: a paused Sandbox whose resume could not run says so.
+- Help no longer describes an address's default reverse DNS name as a provider's.
+- `server restart --force --dry-run` shows the stop and start URLs, not the reboot one.
+
 ## 0.9.0
 
 `phron` is rewritten in Rust and has a command for every operation of the public API, built on `github.com/phron-net/api` v0.108.0. The archive names, the sign-in variables and the exit statuses (0, 1 and 2) are those of 0.8.0.

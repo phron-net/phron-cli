@@ -493,8 +493,9 @@ async fn run(
             "request": answer::unresolved(request),
         });
         if hard {
-            preview["method"] =
-                json!("ServerService/StopServer (force), then ServerService/StartServer");
+            let (stop, start) = ("ServerService/StopServer", "ServerService/StartServer");
+            preview["method"] = json!(format!("{stop} (force), then {start}"));
+            preview["url"] = json!(format!("{}, then {}", api.url(stop), api.url(start)));
         }
         return Ok(CommandResult::new(cut.apply(preview)?));
     }
