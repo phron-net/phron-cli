@@ -27,6 +27,8 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+# phron.usage.kdl, the command reference phron.net builds its pages from.
+clap_usage = "5"
 wiremock = "0.6"
 
 [profile.release]

@@ -1,40 +1,81 @@
-# Release: a pushed `v*` tag builds the binaries with GoReleaser and publishes a
-# GitHub release. Nothing else triggers it.
+# Release: a pushed `v*` tag builds the binaries and publishes a GitHub release. A push to the branch `rust` builds the
+# same six binaries and publishes nothing, so a platform that does not compile is found before a tag.
 name: release
 
 on:
   push:
     tags: ["v*"]
+    branches: [rust]
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    # GitHub-hosted: this is a public repository.
+  # The release stays a draft until every file is on it: phron.net reads the latest release while it builds.
+  draft:
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.3"
-      - uses: goreleaser/goreleaser-action@v7.3.0
-        with:
-          distribution: goreleaser
-          version: v2.20.2
-          args: release --clean
+      - name: the tag is the version in Cargo.toml
+        run: grep -q "^version = \"${GITHUB_REF_NAME#v}\"$" Cargo.toml
+      - name: create the draft
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # The command reference on phron.net is built from phron.usage.kdl, taken from the latest
-      # release (https://github.com/phron-net/phron-cli/releases/latest/download/phron.usage.kdl),
-      # so a release updates the docs site with no hand step. The file's version is this release's.
-      - name: Attach the usage spec
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md."
+
+  build:
+    needs: draft
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux_amd64, target: x86_64-unknown-linux-musl, runner: ubuntu-latest }
+          - { name: linux_arm64, target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
+          - { name: darwin_amd64, target: x86_64-apple-darwin, runner: macos-latest }
+          - { name: darwin_arm64, target: aarch64-apple-darwin, runner: macos-latest }
+          - { name: windows_amd64, target: x86_64-pc-windows-msvc, runner: windows-latest }
+          - { name: windows_arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    # GitHub-hosted: this is a public repository.
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: the version
+        id: version
+        shell: bash
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/upload-rust-binary-action@v1.30.2
+        with:
+          bin: phron
+          target: ${{ matrix.target }}
+          # The names phron.net's install page gives.
+          archive: phron_${{ steps.version.outputs.version }}_${{ matrix.name }}
+          include: LICENSE,README.md
+          locked: true
+          dry-run: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') && !failure() && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: checksums and the usage spec, then publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          sed "s/^version .*/version \"${GITHUB_REF_NAME#v}\"/" phron.usage.kdl > "$RUNNER_TEMP/phron.usage.kdl"
-          grep -q "^version \"${GITHUB_REF_NAME#v}\"" "$RUNNER_TEMP/phron.usage.kdl"
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/phron.usage.kdl" --clobber
+          version="${GITHUB_REF_NAME#v}"
+          mkdir assets
+          gh release download "$GITHUB_REF_NAME" --dir assets
+          (cd assets && sha256sum phron_* > "$RUNNER_TEMP/phron_${version}_SHA256SUMS")
+          # phron.net builds its command reference from this file of the latest release.
+          sed "s/^version .*/version \"${version}\"/" phron.usage.kdl > "$RUNNER_TEMP/phron.usage.kdl"
+          grep -q "^version \"${version}\"" "$RUNNER_TEMP/phron.usage.kdl"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/phron_${version}_SHA256SUMS" "$RUNNER_TEMP/phron.usage.kdl" --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

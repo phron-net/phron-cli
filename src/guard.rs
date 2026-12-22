@@ -6,7 +6,7 @@ use std::net::IpAddr;
 
 use serde_json::{Map, Value, json};
 
-use crate::client::{Api, error};
+use crate::client::{Api, error, usage};
 
 const SERVER_PTR: &str = "ServerService/SetServerIpv6ReverseDns";
 const IPV4_PTR: &str = "ServerService/SetIpv4AddressReverseDns";
@@ -37,12 +37,11 @@ pub fn is_reverse_dns(rpc: &str) -> bool {
 pub fn check(rpc: &str, request: &Map<String, Value>) -> cli_engine::Result<()> {
     for (operation, field, message) in REPLACES {
         if rpc == *operation && !request.contains_key(*field) {
-            return Err(error("invalid_argument", *message));
+            return Err(usage(*message));
         }
     }
     if rpc == LIMITS && !request.contains_key("maxServers") && !request.contains_key("maxVcpus") {
-        return Err(error(
-            "invalid_argument",
+        return Err(usage(
             "give --max-servers, --max-vcpus or both (0 is no limit)",
         ));
     }

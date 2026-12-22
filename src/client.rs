@@ -13,13 +13,31 @@ pub const USER_AGENT: &str = concat!("phron-cli/", env!("CARGO_PKG_VERSION"));
 const DEFAULT_ENDPOINT: &str = "https://api.phron.net";
 const DEFAULT_TOKEN_URL: &str = "https://api.phron.net/oauth/token";
 
-/// An error with a code a script can act on.
+/// A refusal or a failure, with a code a script can act on: exit status 1.
 pub fn error(code: &str, message: impl Into<String>) -> CliCoreError {
-    CliCoreError::SystemMessage {
-        message: message.into(),
-        system: "phron".to_string(),
-        code: code.to_string(),
-        request_id: String::new(),
+    coded(1, code, message.into())
+}
+
+/// A command written wrongly: exit status 2.
+pub fn usage(message: impl Into<String>) -> CliCoreError {
+    coded(2, "invalid_argument", message.into())
+}
+
+/// Something destructive with nobody to ask and no `--yes`: exit status 2.
+pub fn unconfirmed(message: impl Into<String>) -> CliCoreError {
+    coded(2, "confirmation_required", message.into())
+}
+
+/// The exit status is set here: the framework would otherwise guess it from the words of the message.
+fn coded(status: i32, code: &str, message: String) -> CliCoreError {
+    CliCoreError::ExitCode {
+        code: status,
+        source: Box::new(CliCoreError::SystemMessage {
+            message,
+            system: "phron".to_string(),
+            code: code.to_string(),
+            request_id: String::new(),
+        }),
     }
 }
 
@@ -144,7 +162,7 @@ impl Api {
                 format!("no Server is named {reference}"),
             )),
             _ => Err(error(
-                "invalid_argument",
+                "ambiguous",
                 format!("more than one Server is named {reference}; give its ID"),
             )),
         }

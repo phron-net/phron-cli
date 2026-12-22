@@ -303,3 +303,24 @@ async fn a_forced_restart_cuts_the_power_then_starts() {
         "{sent:?}"
     );
 }
+
+/// The documented statuses: 1 for a refusal, 2 for a command written wrongly, whatever the message says.
+#[tokio::test]
+async fn exit_statuses_do_not_depend_on_the_words_of_a_refusal() {
+    let (server, api) = server().await;
+    let refusal =
+        json!({"code": "not_found", "message": "Workspace not found; authentication invalid"});
+    answer(&server, "ServerService/ListServers", 404, refusal).await;
+    assert_eq!(run(&api, &["server", "list"]).await.0, 1);
+    assert_eq!(run(&api, &["server", "delete", "web"]).await.0, 2);
+    assert_eq!(run(&api, &["server", "get"]).await.0, 2);
+    assert_eq!(run(&api, &["workspace", "limits", ID]).await.0, 2);
+}
+
+#[tokio::test]
+async fn version_prints_the_version_alone() {
+    let (_server, api) = server().await;
+    let (code, out) = run(&api, &["version"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(out.trim(), format!("phron {}", env!("CARGO_PKG_VERSION")));
+}

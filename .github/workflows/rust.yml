@@ -28,8 +28,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: lockfile
-          path: Cargo.lock
+          name: generated
+          path: |
+            Cargo.lock
+            phron.usage.kdl
           retention-days: 7
       - name: the committed lockfile is current
         run: git diff --exit-code --stat Cargo.lock

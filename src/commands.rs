@@ -12,7 +12,7 @@ use cli_engine::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::client::{Api, error};
+use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::guard;
 use crate::ops::{OPS, Op, group_help};
@@ -50,6 +50,24 @@ struct Node {
     groups: BTreeMap<String, Node>,
 }
 
+const ABOUT: &str = "Command-line interface for Phron (https://phron.net).
+
+Every command signs in as an API client of your Organization, with the client ID and secret in PHRON_CLIENT_ID and PHRON_CLIENT_SECRET, and makes the same calls the console makes, so a refusal here is the console's refusal.
+
+Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wrongly.";
+
+fn version() -> RuntimeCommandSpec {
+    let spec = CommandSpec::new("version", "Print the version")
+        .with_system("phron")
+        .no_auth(true)
+        .with_tier(Tier::Read)
+        .raw_output(true);
+    RuntimeCommandSpec::new(spec, |_credential, _args| async {
+        let line = format!("phron {}", env!("CARGO_PKG_VERSION"));
+        Ok::<_, cli_engine::CliCoreError>(CommandResult::new(json!(line)))
+    })
+}
+
 /// The command line over `api`.
 pub fn cli(api: Api) -> Result<Cli, String> {
     let methods = methods()?;
@@ -84,8 +102,10 @@ pub fn cli(api: Api) -> Result<Cli, String> {
         .push(sessions::bmc_show(api.clone()));
 
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
+        .with_long(ABOUT)
         .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
-        .with_command(sessions::ssh_proxy(api));
+        .with_command(sessions::ssh_proxy(api))
+        .with_command(version());
     for (name, node) in root.groups {
         let group = group(&name, &name, node);
         config = config.with_module(Module::new("Resources", move |_context| group.clone()));
@@ -314,18 +334,9 @@ fn convert(field: &Field, given: &Value) -> cli_engine::Result<Value> {
             .iter()
             .find(|(t, _)| t == typed)
             .map(|(_, sent)| Value::String(sent.clone()))
-            .ok_or_else(|| {
-                error(
-                    "invalid_argument",
-                    format!("--{}: no choice {typed}", flag(field)),
-                )
-            }),
-        (Kind::Json, Value::String(text)) => serde_json::from_str(text).map_err(|e| {
-            error(
-                "invalid_argument",
-                format!("--{} is not JSON: {e}", flag(field)),
-            )
-        }),
+            .ok_or_else(|| usage(format!("--{}: no choice {typed}", flag(field)))),
+        (Kind::Json, Value::String(text)) => serde_json::from_str(text)
+            .map_err(|e| usage(format!("--{} is not JSON: {e}", flag(field)))),
         _ => Ok(given.clone()),
     }
 }
@@ -333,12 +344,9 @@ fn convert(field: &Field, given: &Value) -> cli_engine::Result<Value> {
 /// Asks at the terminal before something destructive; with no terminal to ask on, `--yes` is the only way.
 fn confirm(command: &str) -> cli_engine::Result<()> {
     if !(std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
-        return Err(error(
-            "confirmation_required",
-            format!(
-                "`phron {command}` deletes or takes something away: pass --yes to do it, or --dry-run to see the request"
-            ),
-        ));
+        return Err(unconfirmed(format!(
+            "`phron {command}` deletes or takes something away: pass --yes to do it, or --dry-run to see the request"
+        )));
     }
     let mut stderr = std::io::stderr();
     write!(stderr, "`phron {command}`: do it? [y/N] ")?;
@@ -364,7 +372,7 @@ async fn run(
     if guard::is_reverse_dns(op.rpc) {
         if switch("remove") {
             if request.contains_key("reverseDns") {
-                return Err(error("invalid_argument", "--remove takes no name"));
+                return Err(usage("--remove takes no name"));
             }
             request.insert("reverseDns".to_string(), Value::String(String::new()));
         }

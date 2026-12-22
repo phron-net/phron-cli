@@ -12,7 +12,7 @@ use cli_engine::{CommandContext, CommandResult, CommandSpec, RuntimeCommandSpec,
 use serde_json::{Map, Value, json};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::client::{Api, Server, error};
+use crate::client::{Api, Server, error, usage};
 use crate::tunnel::{self, End, Socket};
 
 /// Ctrl+], the byte that leaves the console (as in telnet).
@@ -70,10 +70,7 @@ pub fn ssh_proxy(api: Api) -> RuntimeCommandSpec {
         async move {
             let server = text(&context.args, "server");
             if uuid::Uuid::parse_str(&server).is_err() {
-                return Err(error(
-                    "invalid_argument",
-                    "--server must be the Server's ID (a UUID)",
-                ));
+                return Err(usage("--server must be the Server's ID (a UUID)"));
             }
             let port = context
                 .args
@@ -147,10 +144,7 @@ fn console(api: Api) -> RuntimeCommandSpec {
         let api = api.clone();
         async move {
             if !std::io::stdin().is_terminal() {
-                return Err(error(
-                    "invalid_argument",
-                    "server console needs a terminal on standard input",
-                ));
+                return Err(usage("server console needs a terminal on standard input"));
             }
             let server = running(&api, &text(&context.args, "server")).await?;
             let socket = tunnel::open(
@@ -377,8 +371,7 @@ fn scp(api: Api) -> RuntimeCommandSpec {
             let (options, mut operands) =
                 split_args(&list(&context.args, "args"), SCP_VALUE_FLAGS, false);
             if operands.len() < 2 {
-                return Err(error(
-                    "invalid_argument",
+                return Err(usage(
                     "want: phron server scp [scp options] <source> ... <target>",
                 ));
             }
@@ -392,16 +385,12 @@ fn scp(api: Api) -> RuntimeCommandSpec {
             for (_, remote) in &remotes {
                 let found = reachable(&api, &remote.server).await?;
                 if server.as_ref().is_some_and(|s| s.id != found.id) {
-                    return Err(error(
-                        "invalid_argument",
-                        "scp copies to or from one Server at a time",
-                    ));
+                    return Err(usage("scp copies to or from one Server at a time"));
                 }
                 server = Some(found);
             }
             let Some(server) = server else {
-                return Err(error(
-                    "invalid_argument",
+                return Err(usage(
                     "no operand names a Server; write one as [user@]<server>:<path>",
                 ));
             };

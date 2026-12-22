@@ -42,7 +42,7 @@ pub async fn open(api: &Api, path: &str, what: &str) -> cli_engine::Result<Socke
     let token = api.token().await?;
     let invalid = || {
         error(
-            "invalid_argument",
+            "configuration",
             format!("the endpoint {} must be an https:// URL", api.endpoint()),
         )
     };
@@ -122,7 +122,7 @@ async fn connect(endpoint: &http::Uri, secure: bool) -> cli_engine::Result<TcpSt
     let uri = proxy.uri();
     if uri.scheme_str() != Some("http") {
         return Err(error(
-            "invalid_argument",
+            "configuration",
             format!("the proxy {uri} is not supported; use an http:// proxy URL in HTTPS_PROXY"),
         ));
     }
