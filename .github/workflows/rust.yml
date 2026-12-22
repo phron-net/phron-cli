@@ -23,7 +23,7 @@ jobs:
       - name: clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: tests
-        run: cargo test
+        run: cargo test --no-fail-fast
       # A changed manifest is built with the lockfile it needs, which is then committed from the artifact.
       - uses: actions/upload-artifact@v7
         if: always()
@@ -35,6 +35,7 @@ jobs:
           retention-days: 7
       # The tests built it: a binary to try a commit with before it is released.
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: phron_linux_arm64_debug
           path: target/debug/phron

@@ -95,7 +95,7 @@ async fn a_person_is_shown_a_list_as_a_table() {
     let lines: Vec<&str> = shown.lines().collect();
     let heads = lines
         .iter()
-        .position(|l| l.contains("ID") && l.contains("Name"));
+        .position(|l| l.contains("ID") && l.contains("NAME"));
     let row = lines
         .iter()
         .position(|l| l.contains(ID) && l.contains("laptop"));
