@@ -21,8 +21,10 @@ http = "1"
 hyper-util = { version = "0.1", features = ["client-proxy"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-native-roots"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
+# The framework's JMESPath, to refuse a query before the command runs.
+jmespath = "0.5"
 serde_json = "1"
-tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 

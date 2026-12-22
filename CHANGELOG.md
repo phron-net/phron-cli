@@ -6,11 +6,12 @@
 
 - New commands for Servers, File Systems, load balancers, Object Storage, private networks, SSH keys, custom operating systems and more; `phron search` finds one and `--schema` describes it.
 - `--dry-run` on a command that changes something.
+- `--filter` and `--fields` cut down the items of a list.
 
 Changes to check before upgrading a script:
 
 - Destructive commands, among them `ipv4 delete`, `workspace delete` and `workspace suspend`, now need `--yes` outside a terminal.
-- Output is JSON whenever it is not a terminal. `--output json` wraps the API's answer in `{"data": …}`, and the answer is the API's whole response (`{"data": {"workspace": …}}` where 0.7 printed the Workspace). `--output text` is gone.
+- Output is JSON whenever it is not a terminal. `--output json` wraps the API's answer in `{"data": …}`, and the answer is the API's whole response (`{"data": {"workspace": …}}` where 0.7 printed the Workspace). `--output text` is gone: it is refused with exit status 2, before anything is sent.
 - A refusal is `{"error": {"code": …, "message": …}}` on standard error. The exit statuses are unchanged: 0, 1 and 2.
 - `server create`, `get`, `list` and `delete` are new; `workspace` and `cost` commands take IDs as before.
 - The Go package `tunnel` stays at its released versions.

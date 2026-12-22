@@ -1,7 +1,7 @@
 //! The public API as the embedded descriptor set describes it: every operation, its request fields and their comments, and how its
 //! answer is laid out for a person.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use buffa::Message as _;
 use buffa_descriptor::generated::descriptor::field_descriptor_proto::{Label, Type};
@@ -71,6 +71,21 @@ pub struct Method {
     pub view: Vec<TableColumn>,
     /// The answer's lists, by JSON name: the API leaves an empty one out.
     pub lists: Vec<String>,
+    /// The answer's own fields, by JSON name.
+    pub answer: Vec<String>,
+    /// The list `--filter` and `--fields` cut down, for an operation that lists.
+    pub items: Option<Items>,
+    /// The enum values the answer can hold, as a person reads them: by the JSON name of the field, what is sent to what is typed.
+    pub words: Words,
+}
+
+pub type Words = BTreeMap<String, BTreeMap<String, String>>;
+
+/// The list in an answer and the JSON names of one item's fields.
+#[derive(Debug, Clone)]
+pub struct Items {
+    pub field: String,
+    pub names: Vec<String>,
 }
 
 /// Every operation of the public API.
@@ -106,6 +121,9 @@ pub fn methods() -> Result<Vec<Method>, String> {
                     help: described(method_name, &help),
                     view: types.view(output, 0),
                     lists: types.lists(output),
+                    answer: types.names(output),
+                    items: types.items(method_name, output),
+                    words: types.words(output),
                     fields: request
                         .message
                         .field
@@ -318,9 +336,13 @@ impl<'a> Types<'a> {
             .iter()
             .map(|field| {
                 let described = self.field(field, String::new());
+                // What a row is read for: never hidden and never cut short.
                 let mut column = TableColumn::new(described.json, heading(&described.name))
                     .hide_when_empty(true)
-                    .essential(matches!(described.name.as_str(), "id" | "name"));
+                    .essential(matches!(
+                        described.name.as_str(),
+                        "id" | "name" | "address" | "amount" | "currency"
+                    ));
                 if matches!(
                     described.kind,
                     Kind::Int32 | Kind::Uint32 | Kind::Int64 | Kind::Uint64 | Kind::Float
@@ -330,7 +352,8 @@ impl<'a> Types<'a> {
                 let rank = match described.name.as_str() {
                     _ if described.repeated || described.kind == Kind::Json => 3,
                     "id" | "name" | "state" => 0,
-                    long if LONG.contains(&long) => 2,
+                    // Another thing's ID is long and says little to a person, like the long texts.
+                    other if other.ends_with("_id") || LONG.contains(&other) => 2,
                     _ => 1,
                 };
                 if described.kind == Kind::Json && depth < SHAPE_DEPTH {
@@ -360,6 +383,68 @@ impl<'a> Types<'a> {
             .filter(|field| field.repeated)
             .map(|field| field.json)
             .collect()
+    }
+
+    /// The JSON names of the fields of the message `type_name`.
+    fn names(&self, type_name: &str) -> Vec<String> {
+        self.messages
+            .get(type_name)
+            .into_iter()
+            .flat_map(|message| &message.message.field)
+            .map(|field| self.field(field, String::new()).json)
+            .collect()
+    }
+
+    /// The list a `List...` operation answers is its first list of messages. Another operation answers a list when that is the
+    /// only thing in its answer that is not a plain value.
+    fn items(&self, method: &str, type_name: &str) -> Option<Items> {
+        let fields = &self.messages.get(type_name)?.message.field;
+        let structured: Vec<&FieldDescriptorProto> = fields
+            .iter()
+            .filter(|field| {
+                field.r#type == Some(Type::TYPE_MESSAGE)
+                    && field.type_name.as_deref() != Some(".google.protobuf.Timestamp")
+            })
+            .collect();
+        if !method.starts_with("List") && structured.len() != 1 {
+            return None;
+        }
+        let list = structured
+            .iter()
+            .find(|field| field.label == Some(Label::LABEL_REPEATED))?;
+        Some(Items {
+            field: self.field(list, String::new()).json,
+            names: self.names(list.type_name.as_deref().unwrap_or_default()),
+        })
+    }
+
+    /// The enum values in the message `type_name` and the messages in it.
+    fn words(&self, type_name: &str) -> Words {
+        let mut words = Words::new();
+        let mut seen = HashSet::new();
+        let mut next = vec![type_name];
+        while let Some(type_name) = next.pop() {
+            let Some(message) = self.messages.get(type_name) else {
+                continue;
+            };
+            if !seen.insert(type_name) {
+                continue;
+            }
+            for field in &message.message.field {
+                let inner = field.type_name.as_deref().unwrap_or_default();
+                if field.r#type == Some(Type::TYPE_ENUM) {
+                    let name = self.field(field, String::new()).json;
+                    words.entry(name).or_default().extend(
+                        self.enum_values(inner)
+                            .into_iter()
+                            .map(|(typed, sent)| (sent, typed)),
+                    );
+                } else {
+                    next.push(inner);
+                }
+            }
+        }
+        words
     }
 
     /// The JSON Schema of the message `type_name`.

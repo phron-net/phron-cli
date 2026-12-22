@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -10,19 +11,30 @@ fn main() -> ExitCode {
     };
     let code = runtime.block_on(async {
         match phron::Api::new(phron::Config::from_env()).and_then(phron::cli) {
-            // Writers that lock for one write at a time: `execute()` holds standard output for the whole command, and the
-            // tunnel writes to it from another thread.
-            Ok(cli) => cli
-                .execute_from(
-                    phron::arguments(std::env::args_os()),
-                    &mut std::io::stdout(),
-                    &mut std::io::stderr(),
-                )
-                .await
-                .unwrap_or_else(|e| {
-                    eprintln!("phron: {e}");
-                    ExitCode::FAILURE
-                }),
+            Ok(cli) => {
+                let args = phron::arguments(std::env::args_os());
+                let output = tokio::select! {
+                    output = phron::run(&cli, args) => output,
+                    () = signal() => {
+                        eprintln!("command interrupted");
+                        return ExitCode::from(130);
+                    }
+                };
+                // Writers that lock for one write at a time: the tunnel writes to standard output from another thread.
+                let text = output.rendered.as_bytes();
+                let written = if output.exit_code == 0 {
+                    std::io::stdout().write_all(text)
+                } else {
+                    std::io::stderr().write_all(text)
+                };
+                match written {
+                    Ok(()) => ExitCode::from(u8::try_from(output.exit_code).unwrap_or(1)),
+                    Err(e) => {
+                        eprintln!("phron: {e}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
             Err(e) => {
                 eprintln!("phron: {e}");
                 ExitCode::FAILURE
@@ -32,4 +44,17 @@ fn main() -> ExitCode {
     // A read of standard input still waiting on its thread must not hold the process open.
     runtime.shutdown_background();
     code
+}
+
+/// Ctrl+C, or a request to end.
+async fn signal() {
+    #[cfg(unix)]
+    if let Ok(mut end) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = end.recv() => {}
+        }
+        return;
+    }
+    drop(tokio::signal::ctrl_c().await);
 }

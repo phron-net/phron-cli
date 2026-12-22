@@ -48,11 +48,18 @@ A Server is named by its ID or by its name in your Organization. An IPv4 Address
 
 ## Scripts and agents
 
-**Output.** In a terminal the result is printed to be read. Anywhere else, or with `--output json`, it is JSON: `{"data": …}` holds what the API answered, and a refusal is `{"error": {"code": …, "message": …}}` on standard error. `--fields`, `--filter` and `--expr` (JMESPath) cut a result down.
+**Output.** In a terminal the result is printed to be read. Anywhere else, or with `--output json`, it is JSON: `{"data": …}` holds what the API answered, and a refusal is `{"error": {"code": …, "message": …}}` on standard error. In a terminal a state or another choice reads as a word (`active`); JSON keeps the API's name (`WORKSPACE_STATE_ACTIVE`).
+
+**Cutting a result down.** `--filter` keeps the items of a listed answer that a JMESPath predicate is true for, `--fields` keeps the fields you name, and `--expr` (JMESPath) reshapes the whole answer. `--filter` and `--expr` see the API's names.
+
+```sh
+phron server list --filter "state=='SERVER_STATE_RUNNING'" --fields id,name
+phron server get web --fields server.id,server.state
+```
 
 **Exit status.** `0` on success, `1` when the API refused the call or something failed, `2` when the command was written wrongly.
 
-**Looking before acting.** `--dry-run` on a command that changes something prints the request and sends nothing. `--schema` prints what a command takes and whether it reads, changes or destroys.
+**Looking before acting.** `--dry-run` on a command that changes something prints the request and sends nothing; a Server typed by its name shows there as `<ID of web>`. `--schema` prints what a command takes and whether it reads, changes or destroys.
 
 **Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend` and `storage key suspend-by-member`.
 

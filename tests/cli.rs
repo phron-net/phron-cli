@@ -47,7 +47,8 @@ async fn run_as(api: &Api, args: &[&str], format: &str) -> (i32, String) {
     let mut line = vec!["phron"];
     line.extend(args);
     line.extend(["--output", format]);
-    let output = cli(api.clone()).unwrap().run(line).await;
+    let line = line.into_iter().map(Into::into).collect();
+    let output = phron::run(&cli(api.clone()).unwrap(), line).await;
     (output.exit_code, output.rendered)
 }
 
@@ -394,4 +395,108 @@ async fn the_schema_says_what_a_json_field_takes() {
         out.contains("memoryGib") && out.contains("SERVER_TIER_"),
         "{out}"
     );
+}
+
+/// What 0.7 scripts pass, and a bad query: written wrongly, and nothing is sent, least of all a change.
+#[tokio::test]
+async fn a_flag_written_wrongly_exits_2_before_anything_is_sent() {
+    let (server, api) = server().await;
+    let delete = ["server", "delete", "web", "--yes"];
+    for (flags, format) in [
+        (&[][..], "text"),
+        (&["--expr", "servers["][..], "json"),
+        (&["--filter", "a =="][..], "json"),
+        (&["--timeout", "soon"][..], "json"),
+        (&["--fields", "nothing"][..], "json"),
+    ] {
+        let line = [&delete[..], flags].concat();
+        let (code, out) = run_as(&api, &line, format).await;
+        assert_eq!(code, 2, "{flags:?} {format}: {out}");
+    }
+    let (_, out) = run_as(&api, &["server", "list"], "text").await;
+    assert!(out.contains("invalid_argument"), "{out}");
+    assert_eq!(run(&api, &["server", "lsit"]).await.0, 2);
+    assert_eq!(
+        run(&api, &["ssh-key", "delete", ID, "--filter", "id"])
+            .await
+            .0,
+        2
+    );
+    assert!(calls(&server).await.is_empty());
+}
+
+#[tokio::test]
+async fn filter_and_fields_cut_a_list_down() {
+    let (server, api) = server().await;
+    let list = json!({"servers": [
+        {"id": ID, "name": "web", "state": "SERVER_STATE_RUNNING"},
+        {"id": ID, "name": "db", "state": "SERVER_STATE_STOPPED"},
+    ]});
+    answer(&server, "ServerService/ListServers", 200, list).await;
+    let line = [
+        "server",
+        "list",
+        "--filter",
+        "state=='SERVER_STATE_RUNNING'",
+        "--fields",
+        "id,name",
+    ];
+    let (code, out) = run(&api, &line).await;
+    assert_eq!(code, 0, "{out}");
+    let printed: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        printed["data"],
+        json!({"servers": [{"id": ID, "name": "web"}]})
+    );
+    let (code, shown) = run_as(&api, &line, "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("web") && !shown.contains("db"), "{shown}");
+    assert!(!shown.contains("STATE"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_table_at_80_columns_keeps_what_a_row_is_read_for() {
+    let (server, api) = server().await;
+    let address = json!({"id": ID, "workspaceId": ID, "location": "fsn1", "address": "203.0.113.10",
+        "serverId": ID, "state": "IPV4_ADDRESS_STATE_ACTIVE"});
+    let list = json!({"ipv4Addresses": [address]});
+    answer(&server, "ServerService/ListIpv4Addresses", 200, list).await;
+    let line = json!({"workspaceId": ID, "name": "a Workspace with quite a long name", "externalRef": "customer-000000001",
+        "deleted": true, "currency": "EUR", "amount": "12.3456"});
+    let costs = json!({"month": "2026-01", "workspaces": [line]});
+    answer(&server, "WorkspaceService/ListWorkspaceCosts", 200, costs).await;
+    let (code, shown) = run_as(&api, &["ipv4", "list"], "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("203.0.113.10"), "{shown}");
+    let (code, shown) = run_as(&api, &["cost", "month", "2026-01"], "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("12.3456"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_person_reads_a_state_as_a_word_and_a_script_as_the_apis_name() {
+    let (server, api) = server().await;
+    let list =
+        json!({"workspaces": [{"id": ID, "name": "acme", "state": "WORKSPACE_STATE_ACTIVE"}]});
+    answer(&server, "WorkspaceService/ListWorkspaces", 200, list).await;
+    let (_, shown) = run_as(&api, &["workspace", "list"], "human").await;
+    assert!(
+        shown.contains("active") && !shown.contains("WORKSPACE_STATE"),
+        "{shown}"
+    );
+    let (_, printed) = run(&api, &["workspace", "list"]).await;
+    assert!(printed.contains("WORKSPACE_STATE_ACTIVE"), "{printed}");
+}
+
+#[tokio::test]
+async fn a_dry_run_does_not_show_a_name_as_an_id() {
+    let (server, api) = server().await;
+    let (code, out) = run(&api, &["server", "delete", "web", "--dry-run"]).await;
+    assert_eq!(code, 0, "{out}");
+    let printed: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        printed["data"]["request"],
+        json!({"serverId": "<ID of web>"})
+    );
+    assert!(calls(&server).await.is_empty());
 }

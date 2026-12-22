@@ -1,17 +1,19 @@
 //! One command per operation, built at startup from the API's description and the rows of [`crate::ops`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{BufRead as _, IsTerminal as _, Write as _};
 use std::sync::Arc;
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, value_parser};
+use cli_engine::middleware::{Middleware, ValueMap};
 use cli_engine::{
     BuildInfo, Cli, CliConfig, CommandContext, CommandResult, CommandSpec, GroupSpec, Module,
     RuntimeCommandSpec, RuntimeGroupSpec, SchemaInfo, TableColumn, Tier,
 };
 use serde_json::{Map, Value, json};
 
+use crate::answer;
 use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::guard;
@@ -101,8 +103,14 @@ pub fn cli(api: Api) -> Result<Cli, String> {
         .commands
         .push(sessions::bmc_show(api.clone()));
 
+    let answering: HashSet<String> = OPS.iter().map(|op| op.command.replace(' ', ":")).collect();
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
         .with_long(ABOUT)
+        .with_pre_run(Arc::new(
+            move |middleware: &mut Middleware, path: &str, _args: &ValueMap| {
+                answer::before(middleware, answering.contains(path))
+            },
+        ))
         .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
         .with_command(sessions::ssh_proxy(api))
         .with_command(version());
@@ -426,18 +434,21 @@ async fn run(
         guard::check(op.rpc, &request)?;
     }
     let hard = op.rpc == guard::REBOOT && switch("force");
-    if context.dry_run() && op.tier != Tier::Read && !show {
+    let preview_only = context.dry_run() && op.tier != Tier::Read && !show;
+    // Refused before anything is sent: a change must not be made and then reported as failed.
+    let cut = answer::Cut::of(&method, &context, preview_only || show)?;
+    if preview_only {
         let mut preview = json!({
             "dry_run": true,
             "method": op.rpc,
             "url": api.url(op.rpc),
-            "request": request,
+            "request": answer::unresolved(request),
         });
         if hard {
             preview["method"] =
                 json!("ServerService/StopServer (force), then ServerService/StartServer");
         }
-        return Ok(CommandResult::new(preview));
+        return Ok(CommandResult::new(cut.apply(preview)?));
     }
     if op.tier == Tier::Destructive && !switch("yes") {
         confirm(op.command)?;
@@ -455,14 +466,15 @@ async fn run(
     guard::complete(&api, op.rpc, &mut request).await?;
     if show {
         let shown = guard::show_reverse_dns(&api, op.rpc, &request).await?;
-        return Ok(CommandResult::new(shown));
+        return Ok(CommandResult::new(cut.apply(shown)?));
     }
     if hard {
         let id = request
             .get("serverId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        return Ok(CommandResult::new(guard::hard_restart(&api, id).await?));
+        let started = guard::hard_restart(&api, id).await?;
+        return Ok(CommandResult::new(cut.apply(started)?));
     }
     // The idempotency key of a call that makes something, when the caller has none of their own.
     if method.fields.iter().any(|f| f.name == "request_id") && !request.contains_key("requestId") {
@@ -477,10 +489,15 @@ async fn run(
         api.call(op.rpc, &Value::Object(request)).await?
     };
     // The API leaves an empty list out; whoever reads the answer is told there is one, and that it is empty.
-    if let Some(answer) = response.as_object_mut() {
+    if let Some(object) = response.as_object_mut() {
         for list in &method.lists {
-            answer.entry(list.clone()).or_insert_with(|| json!([]));
+            object.entry(list.clone()).or_insert_with(|| json!([]));
         }
+    }
+    let mut response = cut.apply(response)?;
+    // A person reads `active`; JSON and `--expr` keep the API's names.
+    if context.middleware.output_format == "human" && context.middleware.expr.is_empty() {
+        answer::in_words(&mut response, &method.words);
     }
     Ok(CommandResult::new(response))
 }

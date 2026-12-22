@@ -1573,6 +1573,7 @@ dependencies = [
  "futures-util",
  "http",
  "hyper-util",
+ "jmespath",
  "reqwest",
  "serde_json",
  "tokio",
