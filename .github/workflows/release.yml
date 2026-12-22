@@ -45,6 +45,10 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
+      # The static Linux binaries are built natively, on a runner of their own architecture.
+      - name: the static C toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: the version
         id: version
         shell: bash
@@ -53,6 +57,8 @@ jobs:
         with:
           bin: phron
           target: ${{ matrix.target }}
+          # Every runner is of its target's architecture or builds for it itself: `cross` does not run on Arm.
+          build-tool: cargo
           # The names phron.net's install page gives.
           archive: phron_${{ steps.version.outputs.version }}_${{ matrix.name }}
           include: LICENSE,README.md
