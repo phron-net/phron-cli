@@ -1,5 +1,6 @@
 //! The command of every operation: its name, what it does to what exists, and the fields typed without a flag.
-//! A new operation in the API has no command until it has a row here (a test names it).
+//! A new operation in the API has no command until it has a row here (a test names it). Before adding one, read its
+//! request's comments for a value that replaces or clears when left out: that goes in `guard.rs`.
 
 use cli_engine::Tier;
 
