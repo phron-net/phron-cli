@@ -190,6 +190,7 @@ fn heading(name: &str) -> String {
             "url" => "URL",
             "vcpus" => "vCPUs",
             "gib" => "GiB",
+            "usd" => "USD",
             "dns" => "DNS",
             other => other,
         })
@@ -304,7 +305,7 @@ impl<'a> Types<'a> {
         }
     }
 
-    /// The fields of the message `type_name` as columns, the ones that identify it first and its lists and messages last.
+    /// The fields of the message `type_name` as columns: what it is and its state first, its lists and messages last.
     fn view(&self, type_name: &str, depth: usize) -> Vec<TableColumn> {
         let Some(message) = self.messages.get(type_name) else {
             return Vec::new();
@@ -324,10 +325,12 @@ impl<'a> Types<'a> {
                 ) {
                     column = column.align(Alignment::Right);
                 }
-                let mut rank = u8::from(LONG.contains(&described.name.as_str()));
-                if described.repeated || described.kind == Kind::Json {
-                    rank = 2;
-                }
+                let rank = match described.name.as_str() {
+                    _ if described.repeated || described.kind == Kind::Json => 3,
+                    "id" | "name" | "state" => 0,
+                    long if LONG.contains(&long) => 2,
+                    _ => 1,
+                };
                 if described.kind == Kind::Json && depth < SHAPE_DEPTH {
                     let nested =
                         self.view(field.type_name.as_deref().unwrap_or_default(), depth + 1);
@@ -519,6 +522,19 @@ mod tests {
         assert_eq!(heading("ipv4_address_id"), "IPv4 address ID");
         assert_eq!(heading("created_at"), "Created at");
         assert_eq!(heading("max_vcpus"), "Max vCPUs");
+    }
+
+    #[test]
+    fn the_state_comes_right_after_the_name() {
+        let methods = methods().unwrap();
+        let list = methods
+            .iter()
+            .find(|m| m.name == "WorkspaceService/ListWorkspaces")
+            .unwrap();
+        assert_eq!(list.lists, ["workspaces"]);
+        let row = list.view[0].nested.as_ref().unwrap();
+        let first: Vec<&str> = row.iter().take(3).map(|c| c.field.as_str()).collect();
+        assert_eq!(first, ["id", "name", "state"]);
     }
 
     #[test]

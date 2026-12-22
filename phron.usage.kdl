@@ -97,9 +97,9 @@ cmd search help="Search commands and guides by keyword" {
     arg <QUERY> help="Keyword(s) to search for"
 }
 cmd commitment-order help="Commitment orders" {
-    cmd get help="GetCommitmentOrder reads one commitment order, by its id or the newest order of a Server" {
+    cmd get help="Reads one commitment order, by its id or the newest order of a Server" {
         long_help #"""
-GetCommitmentOrder reads one commitment order, by its id or the newest order
+Reads one commitment order, by its id or the newest order
 of a Server. A create or resize that names a `commitment` is final when its
 order is COMPLETED or REFUSED: read the order until then.
 """#
@@ -155,9 +155,9 @@ page_token not from this call; UNAVAILABLE when the cost cannot be read right no
     }
 }
 cmd custom-os help="Custom operating systems" {
-    cmd create help="CreateCustomOperatingSystem starts saving a disk as a Custom Operating System of a Workspace and returns it in state IMPORTING; read it again with GetCustomOperatingSystem until it is READY or FAILED" {
+    cmd create help="Starts saving a disk as a Custom Operating System of a Workspace and returns it in state IMPORTING; read it again with GetCustomOperatingSystem until it is READY or FAILED" {
         long_help #"""
-CreateCustomOperatingSystem starts saving a disk as a Custom Operating
+Starts saving a disk as a Custom Operating
 System of a Workspace and returns it in state IMPORTING; read it again with
 GetCustomOperatingSystem until it is READY or FAILED. The source is a
 disk backup of a Server of this Organization (the Location is the Server's),
@@ -215,15 +215,16 @@ fields are ALREADY_EXISTS.
         flag --tpm help="Whether a Server created from this record has a virtual TPM 2.0."
         arg <NAME> help="The customer's name, 1 to 63 characters."
     }
-    cmd get help="custom-os get" {
+    cmd get help="Get custom operating system" {
+        long_help "Get custom operating system"
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
         }
         arg <CUSTOM_OPERATING_SYSTEM_ID> help=""
     }
-    cmd list help="ListCustomOperatingSystems lists the Custom Operating Systems of the Organization (or of one Workspace), newest first" {
+    cmd list help="Lists the Custom Operating Systems of the Organization (or of one Workspace), newest first" {
         long_help #"""
-ListCustomOperatingSystems lists the Custom Operating Systems of the
+Lists the Custom Operating Systems of the
 Organization (or of one Workspace), newest first.
 """#
         flag "--workspace-id --workspace" help="Only this Workspace's; empty means every Workspace of the Organization." {
@@ -238,9 +239,9 @@ Organization (or of one Workspace), newest first.
             arg <dry-run>
         }
     }
-    cmd update help="UpdateCustomOperatingSystem changes the name, the description and the cloud-init settings" {
+    cmd update help="Changes the name, the description and the cloud-init settings" {
         long_help #"""
-UpdateCustomOperatingSystem changes the name, the description and the
+Changes the name, the description and the
 cloud-init settings. Servers already created are not affected.
 """#
         flag --name help="Each field is changed only when its value is present." {
@@ -269,9 +270,9 @@ cloud-init settings. Servers already created are not affected.
         }
         arg <CUSTOM_OPERATING_SYSTEM_ID> help=""
     }
-    cmd delete help="DeleteCustomOperatingSystem deletes the disk for good and stops its billing" {
+    cmd delete help="Deletes the disk for good and stops its billing" {
         long_help #"""
-DeleteCustomOperatingSystem deletes the disk for good and stops its
+Deletes the disk for good and stops its
 billing. Servers created from it keep their own disks. Idempotent.
 """#
         flag --yes help="Do it without asking"
@@ -280,9 +281,9 @@ billing. Servers created from it keep their own disks. Idempotent.
 }
 cmd file-system help="File Systems" {
     cmd mount help="A File System's mounts on Servers" {
-        cmd attach help="AttachMount mounts the File System on a Server at a path" {
+        cmd attach help="Mounts the File System on a Server at a path" {
             long_help #"""
-AttachMount mounts the File System on a Server at a path. The Server must
+Mounts the File System on a Server at a path. The Server must
 be STOPPED and in the File System's Workspace and Location
 (FAILED_PRECONDITION or INVALID_ARGUMENT otherwise); it is attached to the
 File System's Private Network, which counts against the Server's limit of
@@ -300,9 +301,9 @@ of this File System at the same path.
             arg <FILE_SYSTEM_ID> help=""
             arg <SERVER_ID> help="The Server (Server.id) to mount on."
         }
-        cmd detach help="DetachMount removes a Mount" {
+        cmd detach help="Removes a Mount" {
             long_help #"""
-DetachMount removes a Mount. The Server must be STOPPED
+Removes a Mount. The Server must be STOPPED
 (FAILED_PRECONDITION otherwise), so a running process never loses its path.
 The Server stays on the File System's Private Network until the customer
 detaches it with DetachServerFromPrivateNetwork. Idempotent for a Mount
@@ -310,8 +311,8 @@ that is already being removed or gone.
 """#
             arg <MOUNT_ID> help=""
         }
-        cmd list help="ListMounts lists Mounts, newest first, of one File System or of one Server" {
-            long_help "ListMounts lists Mounts, newest first, of one File System or of one Server."
+        cmd list help="Lists Mounts, newest first, of one File System or of one Server" {
+            long_help "Lists Mounts, newest first, of one File System or of one Server."
             flag --file-system-id help="Only this File System's Mounts. At least one of the two filters is required." {
                 arg <file-system-id>
             }
@@ -323,9 +324,9 @@ that is already being removed or gone.
             }
         }
     }
-    cmd quote help="QuoteFileSystem prices a cache size before the customer confirms, in the currency of the Wallet that pays for the Workspace, and says whether a File System of that size can be created or resized to now" {
+    cmd quote help="Prices a cache size before the customer confirms, in the currency of the Wallet that pays for the Workspace, and says whether a File System of that size can be created or resized to now" {
         long_help #"""
-QuoteFileSystem prices a cache size before the customer confirms, in the
+Prices a cache size before the customer confirms, in the
 currency of the Wallet that pays for the Workspace, and says whether a
 File System of that size can be created or resized to now. With
 file_system_id it answers a resize of that File System. Safe to call
@@ -348,9 +349,9 @@ allowed or an unknown Location.
             arg <dry-run>
         }
     }
-    cmd create help="CreateFileSystem creates a File System in a Workspace and Location over a bucket of the Organization's Object Storage in that Workspace and Location, and returns it at once in state PROVISIONING; it is built in the background and moves to ACTIVE (or FAILED)" {
+    cmd create help="Creates a File System in a Workspace and Location over a bucket of the Organization's Object Storage in that Workspace and Location, and returns it at once in state PROVISIONING; it is built in the background and moves to ACTIVE (or FAILED)" {
         long_help #"""
-CreateFileSystem creates a File System in a Workspace and Location over a
+Creates a File System in a Workspace and Location over a
 bucket of the Organization's Object Storage in that Workspace and Location,
 and returns it at once in state PROVISIONING; it is built in the background
 and moves to ACTIVE (or FAILED). Phron makes the File System's Private
@@ -393,15 +394,16 @@ the cache starts at the first whole hour the File System is ACTIVE.
         flag --yes help="Do it without asking"
         arg <NAME> help="The customer's name, 1 to 63 characters, unique among the Workspace's File Systems."
     }
-    cmd get help="file-system get" {
+    cmd get help="Get file system" {
+        long_help "Get file system"
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
         }
         arg <FILE_SYSTEM_ID> help=""
     }
-    cmd list help="ListFileSystems lists the Organization's File Systems that are not deleted (or one Workspace's), newest first, with the Workspace's limit" {
+    cmd list help="Lists the Organization's File Systems that are not deleted (or one Workspace's), newest first, with the Workspace's limit" {
         long_help #"""
-ListFileSystems lists the Organization's File Systems that are not deleted
+Lists the Organization's File Systems that are not deleted
 (or one Workspace's), newest first, with the Workspace's limit.
 """#
         flag "--workspace-id --workspace" help="Only this Workspace's; empty means every Workspace of the Organization." {
@@ -411,9 +413,9 @@ ListFileSystems lists the Organization's File Systems that are not deleted
             arg <dry-run>
         }
     }
-    cmd resize help="ResizeFileSystem grows or shrinks the reserved cache and returns the File System in state RESIZING; Mounted Servers keep working" {
+    cmd resize help="Grows or shrinks the reserved cache and returns the File System in state RESIZING; Mounted Servers keep working" {
         long_help #"""
-ResizeFileSystem grows or shrinks the reserved cache and returns the File
+Grows or shrinks the reserved cache and returns the File
 System in state RESIZING; Mounted Servers keep working. The new size is
 billed from the hour the change is complete. FAILED_PRECONDITION when the
 File System is not ACTIVE, when a shrink would leave less cache than the
@@ -438,9 +440,9 @@ as CreateFileSystem.
         }
         arg <FILE_SYSTEM_ID> help=""
     }
-    cmd delete help="DeleteFileSystem removes the File System and its cache and stops its billing" {
+    cmd delete help="Removes the File System and its cache and stops its billing" {
         long_help #"""
-DeleteFileSystem removes the File System and its cache and stops its
+Removes the File System and its cache and stops its
 billing. The bucket and every object in it are kept. The Workspace Key
 made for the File System is removed with it.
 FAILED_PRECONDITION while the File System still has Mounts (detach them
@@ -452,9 +454,9 @@ a File System that is already being deleted or gone.
         flag --yes help="Do it without asking"
         arg <FILE_SYSTEM_ID> help=""
     }
-    cmd resync help="ResyncFileSystem makes the File System read the bucket again, so objects uploaded straight to the bucket with S3 appear in the tree" {
+    cmd resync help="Makes the File System read the bucket again, so objects uploaded straight to the bucket with S3 appear in the tree" {
         long_help #"""
-ResyncFileSystem makes the File System read the bucket again, so objects
+Makes the File System read the bucket again, so objects
 uploaded straight to the bucket with S3 appear in the tree. Objects
 uploaded over S3 do not appear until a resync. It returns at once; files
 already in the tree and files not yet copied are untouched. FAILED_PRECONDITION
@@ -467,9 +469,9 @@ unless the File System is ACTIVE (or DEGRADED).
     }
 }
 cmd ipv4 help="IPv4 addresses" {
-    cmd list help="ListIpv4Addresses lists a Workspace's IPv4 Addresses, or every Workspace's when workspace_id is empty" {
+    cmd list help="Lists a Workspace's IPv4 Addresses, or every Workspace's when workspace_id is empty" {
         long_help #"""
-ListIpv4Addresses lists a Workspace's IPv4 Addresses, or every Workspace's
+Lists a Workspace's IPv4 Addresses, or every Workspace's
 when workspace_id is empty. A deleted address is not listed. NOT_FOUND for a
 Workspace of another Organization.
 """#
@@ -480,9 +482,9 @@ Workspace of another Organization.
             arg <dry-run>
         }
     }
-    cmd get help="GetIpv4Address returns one IPv4 Address" {
+    cmd get help="Returns one IPv4 Address" {
         long_help #"""
-GetIpv4Address returns one IPv4 Address. NOT_FOUND for one of another
+Returns one IPv4 Address. NOT_FOUND for one of another
 Organization, or one that is deleted.
 """#
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
@@ -490,9 +492,9 @@ Organization, or one that is deleted.
         }
         arg <IPV4_ADDRESS_ID> help=""
     }
-    cmd create help="CreateIpv4Address buys an IPv4 Address in a Location for a Workspace" {
+    cmd create help="Buys an IPv4 Address in a Location for a Workspace" {
         long_help #"""
-CreateIpv4Address buys an IPv4 Address in a Location for a Workspace. The
+Buys an IPv4 Address in a Location for a Workspace. The
 address is held from that moment and billed for every hour it is held,
 attached or not, so it is not attached until AttachIpv4Address. Buying is all
 or nothing: the address exists and is billed, or the call fails with a
@@ -515,9 +517,9 @@ Workspace of another Organization.
         flag --fresh help="Ask for a fresh address instead of the one a purchase would give back (the most recently deleted of the Organization's, see ListIpv4AddressesResponse.recently_deleted). The address given up is then gone for this Organization, and the purchase costs ListIpv4AddressesResponse.ipv4_address_switch_price once. With nothing to give back, the purchase is a plain one and costs nothing. Part of what a retry must repeat."
         arg <LOCATION> help="The Location (Location.id, as ListServerLocations names them) the address is bought in, for good."
     }
-    cmd delete help="DeleteIpv4Address deletes an address for good: it cannot be got back, and Phron may give it to another customer" {
+    cmd delete help="Deletes an address for good: it cannot be got back, and Phron may give it to another customer" {
         long_help #"""
-DeleteIpv4Address deletes an address for good: it cannot be got back, and
+Deletes an address for good: it cannot be got back, and
 Phron may give it to another customer. FAILED_PRECONDITION while the address
 is attached; detach it first. Idempotent. NOT_FOUND for an address of another
 Organization.
@@ -528,9 +530,9 @@ says how many minutes to wait.
         flag --yes help="Do it without asking"
         arg <IPV4_ADDRESS_ID> help="The address to delete. It is then not billed from its deletion, and it comes back to the Organization on its next purchase in its Location for 10 days (ListIpv4AddressesResponse.recently_deleted); after that it may be given to another customer."
     }
-    cmd attach help="AttachIpv4Address attaches a held address to a Server of the same Workspace and Location, and takes effect at once" {
+    cmd attach help="Attaches a held address to a Server of the same Workspace and Location, and takes effect at once" {
         long_help #"""
-AttachIpv4Address attaches a held address to a Server of the same Workspace
+Attaches a held address to a Server of the same Workspace
 and Location, and takes effect at once. The first address attached to a
 Server is its main IPv4; a Server holds at most eight. A running Server
 starts using the address at its next restart. FAILED_PRECONDITION while the
@@ -545,9 +547,9 @@ says how many minutes to wait.
         arg <IPV4_ADDRESS_ID> help=""
         arg <SERVER_ID> help="The Server to attach the address to. It must be in the address's Workspace and Location."
     }
-    cmd detach help="DetachIpv4Address takes an address off its Server and keeps it, billed as before" {
+    cmd detach help="Takes an address off its Server and keeps it, billed as before" {
         long_help #"""
-DetachIpv4Address takes an address off its Server and keeps it, billed as
+Takes an address off its Server and keeps it, billed as
 before. If it was the main IPv4, the Server's next attached address becomes
 main. The Server keeps the address configured until its next restart, and
 traffic from it stops at once, so restart the Server after detaching.
@@ -559,9 +561,9 @@ says how many minutes to wait.
 """#
         arg <IPV4_ADDRESS_ID> help=""
     }
-    cmd reverse-dns help="SetIpv4AddressReverseDns sets the reverse DNS name (PTR) of an address: the name a remote server finds when it looks the address up" {
+    cmd reverse-dns help="Sets the reverse DNS name (PTR) of an address: the name a remote server finds when it looks the address up" {
         long_help #"""
-SetIpv4AddressReverseDns sets the reverse DNS name (PTR) of an address: the
+Sets the reverse DNS name (PTR) of an address: the
 name a remote server finds when it looks the address up. An empty name
 restores the default name the provider gives the address while none is set.
 INVALID_ARGUMENT for a name that is not a host name. NOT_FOUND for an address
@@ -577,9 +579,9 @@ change.
     }
 }
 cmd load-balancer help="Load balancers" {
-    cmd create help="CreateLoadBalancer makes a load balancer and gives it its address" {
+    cmd create help="Makes a load balancer and gives it its address" {
         long_help #"""
-CreateLoadBalancer makes a load balancer and gives it its address.
+Makes a load balancer and gives it its address.
 INVALID_ARGUMENT for a request that breaks a rule (the message says which),
 NOT_FOUND for a target that is not a Server of the Organization,
 FAILED_PRECONDITION in a Location that offers no load balancers,
@@ -612,15 +614,16 @@ ALREADY_EXISTS for a request_id used before with different fields.
         }
         arg <NAME> help="The customer's name, 1 to 63 characters."
     }
-    cmd get help="load-balancer get" {
+    cmd get help="Get load balancer" {
+        long_help "Get load balancer"
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
         }
         arg <LOAD_BALANCER_ID> help=""
     }
-    cmd list help="ListLoadBalancers lists the Organization's load balancers (or one Workspace's), newest first" {
+    cmd list help="Lists the Organization's load balancers (or one Workspace's), newest first" {
         long_help #"""
-ListLoadBalancers lists the Organization's load balancers (or one
+Lists the Organization's load balancers (or one
 Workspace's), newest first.
 """#
         flag "--workspace-id --workspace" help="Only this Workspace's; empty means every Workspace of the Organization." {
@@ -630,9 +633,9 @@ Workspace's), newest first.
             arg <dry-run>
         }
     }
-    cmd update help="UpdateLoadBalancer changes the name, type, algorithm, listeners or targets" {
+    cmd update help="Changes the name, type, algorithm, listeners or targets" {
         long_help #"""
-UpdateLoadBalancer changes the name, type, algorithm, listeners or targets.
+Changes the name, type, algorithm, listeners or targets.
 A field left out stays as it is; listeners and targets that are given
 replace the whole list. The result must satisfy the same rules as a create,
 or nothing changes. The Workspace, Location and address never change.
@@ -658,18 +661,18 @@ or nothing changes. The Workspace, Location and address never change.
         }
         arg <LOAD_BALANCER_ID> help=""
     }
-    cmd delete help="DeleteLoadBalancer removes a load balancer and gives up its address" {
+    cmd delete help="Removes a load balancer and gives up its address" {
         long_help #"""
-DeleteLoadBalancer removes a load balancer and gives up its address.
+Removes a load balancer and gives up its address.
 Deleting a load balancer that is already deleted succeeds. The target
 Servers are not touched.
 """#
         flag --yes help="Do it without asking"
         arg <LOAD_BALANCER_ID> help=""
     }
-    cmd pricing help="GetLoadBalancerPricing returns the load balancer prices in effect, in the currency of the Workspace's paying Wallet: an hourly price per type and the outbound traffic each load balancer includes per UTC month" {
+    cmd pricing help="Returns the load balancer prices in effect, in the currency of the Workspace's paying Wallet: an hourly price per type and the outbound traffic each load balancer includes per UTC month" {
         long_help #"""
-GetLoadBalancerPricing returns the load balancer prices in effect, in the
+Returns the load balancer prices in effect, in the
 currency of the Workspace's paying Wallet: an hourly price per type and
 the outbound traffic each load balancer includes per UTC month. The
 prices are absent while the Prices of that currency are not available.
@@ -683,9 +686,9 @@ prices are absent while the Prices of that currency are not available.
     }
 }
 cmd location help="Server locations" {
-    cmd list help="ListServerLocations lists every Location a Server can live in, each with whether new Servers can be created there now" {
+    cmd list help="Lists every Location a Server can live in, each with whether new Servers can be created there now" {
         long_help #"""
-ListServerLocations lists every Location a Server can live in, each with
+Lists every Location a Server can live in, each with
 whether new Servers can be created there now. A Location is offered while
 it has capacity that takes new Servers, read live; one that is not says
 why in available/unavailable_reason.
@@ -696,9 +699,9 @@ why in available/unavailable_reason.
     }
 }
 cmd os help="Operating systems" {
-    cmd list help="ListOperatingSystems lists the Operating Systems a new Server can be created from" {
+    cmd list help="Lists the Operating Systems a new Server can be created from" {
         long_help #"""
-ListOperatingSystems lists the Operating Systems a new Server can be
+Lists the Operating Systems a new Server can be
 created from.
 """#
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
@@ -707,9 +710,9 @@ created from.
     }
 }
 cmd private-network help="Private networks" {
-    cmd create help="CreatePrivateNetwork makes a Private Network in a Workspace and Location and returns it in state CREATING (the platform builds it in seconds; read it again with GetPrivateNetwork until READY)" {
+    cmd create help="Makes a Private Network in a Workspace and Location and returns it in state CREATING (the platform builds it in seconds; read it again with GetPrivateNetwork until READY)" {
         long_help #"""
-CreatePrivateNetwork makes a Private Network in a Workspace and Location
+Makes a Private Network in a Workspace and Location
 and returns it in state CREATING (the platform builds it in seconds; read
 it again with GetPrivateNetwork until READY). There is no charge for a
 Private Network. INVALID_ARGUMENT for an IPv4 range that is not private
@@ -736,15 +739,16 @@ fields are ALREADY_EXISTS.
         flag --ipv6 help="Also give the network an IPv6 range: the platform draws a unique local /64."
         arg <NAME> help="The customer's name, 1 to 63 characters."
     }
-    cmd get help="private-network get" {
+    cmd get help="Get private network" {
+        long_help "Get private network"
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
         }
         arg <PRIVATE_NETWORK_ID> help=""
     }
-    cmd list help="ListPrivateNetworks lists the Organization's Private Networks (or one Workspace's), newest first" {
+    cmd list help="Lists the Organization's Private Networks (or one Workspace's), newest first" {
         long_help #"""
-ListPrivateNetworks lists the Organization's Private Networks (or one
+Lists the Organization's Private Networks (or one
 Workspace's), newest first.
 """#
         flag "--workspace-id --workspace" help="Only this Workspace's; empty means every Workspace of the Organization." {
@@ -754,9 +758,9 @@ Workspace's), newest first.
             arg <dry-run>
         }
     }
-    cmd update help="UpdatePrivateNetwork renames a Private Network" {
+    cmd update help="Renames a Private Network" {
         long_help #"""
-UpdatePrivateNetwork renames a Private Network. Nothing else about it
+Renames a Private Network. Nothing else about it
 changes.
 """#
         flag --name help="The new name, 1 to 63 characters." {
@@ -764,18 +768,18 @@ changes.
         }
         arg <PRIVATE_NETWORK_ID> help=""
     }
-    cmd delete help="DeletePrivateNetwork removes a Private Network" {
+    cmd delete help="Removes a Private Network" {
         long_help #"""
-DeletePrivateNetwork removes a Private Network. FAILED_PRECONDITION while
+Removes a Private Network. FAILED_PRECONDITION while
 any Server is attached (detach them first). Idempotent for a network that
 is already being deleted or gone.
 """#
         flag --yes help="Do it without asking"
         arg <PRIVATE_NETWORK_ID> help=""
     }
-    cmd attach help="AttachServerToPrivateNetwork gives a Server an interface on a Private Network" {
+    cmd attach help="Gives a Server an interface on a Private Network" {
         long_help #"""
-AttachServerToPrivateNetwork gives a Server an interface on a Private
+Gives a Server an interface on a Private
 Network. The Server and the network must be in the same Workspace and
 Location (INVALID_ARGUMENT otherwise); the network must be READY and have
 a free address (RESOURCE_EXHAUSTED); a Server can be on at most 4 networks.
@@ -801,9 +805,9 @@ it itself (or is configured from the address and MAC the response gives).
         arg <PRIVATE_NETWORK_ID> help=""
         arg <SERVER_ID> help=""
     }
-    cmd update-attachment help="UpdatePrivateNetworkAttachment replaces the allowed addresses of a Server's attachment to a Private Network: the extra addresses the Server's interface on that network may send from and receive at, besides its own" {
+    cmd update-attachment help="Replaces the allowed addresses of a Server's attachment to a Private Network: the extra addresses the Server's interface on that network may send from and receive at, besides its own" {
         long_help #"""
-UpdatePrivateNetworkAttachment replaces the allowed addresses of a Server's
+Replaces the allowed addresses of a Server's
 attachment to a Private Network: the extra addresses the Server's interface
 on that network may send from and receive at, besides its own. Software
 that moves one shared address between Servers (keepalived, kube-vip,
@@ -847,9 +851,9 @@ send the current list with it.
         arg <PRIVATE_NETWORK_ID> help=""
         arg <SERVER_ID> help=""
     }
-    cmd detach help="DetachServerFromPrivateNetwork removes the Server's interface on a Private Network and frees its address" {
+    cmd detach help="Removes the Server's interface on a Private Network and frees its address" {
         long_help #"""
-DetachServerFromPrivateNetwork removes the Server's interface on a
+Removes the Server's interface on a
 Private Network and frees its address. FAILED_PRECONDITION unless the
 Server is STOPPED, and while it is quarantined. Idempotent for a Server
 that is not attached. The Server's next start removes the interface's
@@ -861,9 +865,9 @@ settings from the guest, where cloud-init configured it.
 }
 cmd server help="Servers: create, power, resize, back up and delete" {
     cmd backup help="A Server's disk backups" {
-        cmd enroll help="EnrollServerDiskBackups turns scheduled disk backups on for a Server (they are optional; a new Server is not enrolled)" {
+        cmd enroll help="Turns scheduled disk backups on for a Server (they are optional; a new Server is not enrolled)" {
             long_help #"""
-EnrollServerDiskBackups turns scheduled disk backups on for a Server (they
+Turns scheduled disk backups on for a Server (they
 are optional; a new Server is not enrolled). From the next scheduled slot a
 copy is taken each day, and every hour the Server is enrolled is charged
 the scheduled disk backup rate, per GiB of its disk (Server.price). The
@@ -873,9 +877,9 @@ not RUNNING or STOPPED, or is quarantined.
 """#
             arg <SERVER_ID> help=""
         }
-        cmd unenroll help="UnenrollServerDiskBackups turns scheduled disk backups off: no new scheduled copy is taken and the scheduled disk backup rate stops from the next hour" {
+        cmd unenroll help="Turns scheduled disk backups off: no new scheduled copy is taken and the scheduled disk backup rate stops from the next hour" {
             long_help #"""
-UnenrollServerDiskBackups turns scheduled disk backups off: no new
+Turns scheduled disk backups off: no new
 scheduled copy is taken and the scheduled disk backup rate stops from the
 next hour. Copies already taken stay restorable until they expire (seven
 days after they were taken); this call does not delete them. The response
@@ -886,9 +890,9 @@ DELETED.
             flag --yes help="Do it without asking"
             arg <SERVER_ID> help=""
         }
-        cmd list help="ListServerDiskBackups lists a Server's disk backups: the scheduled ones, the on-demand ones and the \"Before restore\" copies, told apart by ServerDiskBackup.kind" {
+        cmd list help="Lists a Server's disk backups: the scheduled ones, the on-demand ones and the \"Before restore\" copies, told apart by ServerDiskBackup.kind" {
             long_help #"""
-ListServerDiskBackups lists a Server's disk backups: the scheduled ones, the
+Lists a Server's disk backups: the scheduled ones, the
 on-demand ones and the "Before restore" copies, told apart by
 ServerDiskBackup.kind. Newest first. Only copies that have not expired.
 server_id may name a DELETED Server of the Organization (ListServers with
@@ -901,9 +905,9 @@ after its deletion and can start a new Server
             }
             arg <SERVER_ID> help=""
         }
-        cmd create help="CreateServerDiskBackup takes an on-demand disk backup of a running or stopped Server" {
+        cmd create help="Takes an on-demand disk backup of a running or stopped Server" {
             long_help #"""
-CreateServerDiskBackup takes an on-demand disk backup of a running or
+Takes an on-demand disk backup of a running or
 stopped Server. The response carries it in state CREATING.
 FAILED_PRECONDITION when the Server already holds
 ServerDiskBackupLimits.max_on_demand_disk_backups (delete one first), is not
@@ -914,9 +918,9 @@ running or stopped, or its Workspace has no credit left.
             }
             arg <SERVER_ID> help=""
         }
-        cmd delete help="DeleteServerDiskBackup deletes an on-demand disk backup or a \"Before restore\" copy" {
+        cmd delete help="Deletes an on-demand disk backup or a \"Before restore\" copy" {
             long_help #"""
-DeleteServerDiskBackup deletes an on-demand disk backup or a "Before
+Deletes an on-demand disk backup or a "Before
 restore" copy. FAILED_PRECONDITION for a scheduled disk backup: those expire
 by themselves. Idempotent.
 """#
@@ -924,9 +928,9 @@ by themselves. Idempotent.
             arg <SERVER_ID> help=""
             arg <DISK_BACKUP_ID> help="The id of a ServerDiskBackup whose kind is ON_DEMAND or PRE_RESTORE."
         }
-        cmd restore help="RestoreServerDisk replaces a live Server's disk with the contents of one of its own disk backups" {
+        cmd restore help="Replaces a live Server's disk with the contents of one of its own disk backups" {
             long_help #"""
-RestoreServerDisk replaces a live Server's disk with the contents of one of
+Replaces a live Server's disk with the contents of one of
 its own disk backups. Only the disk is restored: the Server keeps its
 addresses, its size, its firewall and its settings, and the disk backup
 itself is kept. The call returns once the restore has started. First a copy
@@ -949,9 +953,9 @@ running or stopped.
         }
     }
     cmd bmc help="A Server's virtual BMC (Redfish)" {
-        cmd enable help="EnableServerBmc turns on a Server's virtual BMC: an endpoint that speaks Redfish, the interface bare-metal tools use to power a machine and to boot it from an image over virtual media" {
+        cmd enable help="Turns on a Server's virtual BMC: an endpoint that speaks Redfish, the interface bare-metal tools use to power a machine and to boot it from an image over virtual media" {
             long_help #"""
-EnableServerBmc turns on a Server's virtual BMC: an endpoint that speaks
+Turns on a Server's virtual BMC: an endpoint that speaks
 Redfish, the interface bare-metal tools use to power a machine and to boot
 it from an image over virtual media. Its address and login name are in
 Server.bmc (the address is https://<server id>.bmc.phron.net/redfish/v1/); the
@@ -964,9 +968,9 @@ built or removed, or lost. NOT_FOUND for a Server that is not the caller's.
 """#
             arg <SERVER_ID> help=""
         }
-        cmd rotate help="RotateServerBmcCredential gives a Server's virtual BMC a new password and returns it once" {
+        cmd rotate help="Gives a Server's virtual BMC a new password and returns it once" {
             long_help #"""
-RotateServerBmcCredential gives a Server's virtual BMC a new password and
+Gives a Server's virtual BMC a new password and
 returns it once. The old password stops working at once: the BMC restarts
 with the new one, which ends its sessions. FAILED_PRECONDITION unless the BMC
 is on, or while the Server is quarantined, being built or removed, or lost.
@@ -974,9 +978,9 @@ NOT_FOUND for a Server that is not the caller's.
 """#
             arg <SERVER_ID> help=""
         }
-        cmd disable help="DisableServerBmc turns a Server's virtual BMC off: its address stops answering, its password stops working, and any media it inserted is removed" {
+        cmd disable help="Turns a Server's virtual BMC off: its address stops answering, its password stops working, and any media it inserted is removed" {
             long_help #"""
-DisableServerBmc turns a Server's virtual BMC off: its address stops
+Turns a Server's virtual BMC off: its address stops
 answering, its password stops working, and any media it inserted is removed.
 Works in any power state and while the Server is quarantined, since it only
 takes access away. Idempotent for a Server whose BMC is off.
@@ -993,16 +997,16 @@ a Server that is not the caller's.
         }
     }
     cmd firewall help="A Server's firewall" {
-        cmd get help="GetServerFirewall returns a Server's customer firewall with its revision" {
-            long_help "GetServerFirewall returns a Server's customer firewall with its revision."
+        cmd get help="Returns a Server's customer firewall with its revision" {
+            long_help "Returns a Server's customer firewall with its revision."
             flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
                 arg <dry-run>
             }
             arg <SERVER_ID> help=""
         }
-        cmd replace help="ReplaceServerFirewall replaces the whole customer firewall: every rule in order, and both defaults" {
+        cmd replace help="Replaces the whole customer firewall: every rule in order, and both defaults" {
             long_help #"""
-ReplaceServerFirewall replaces the whole customer firewall: every rule in
+Replaces the whole customer firewall: every rule in
 order, and both defaults. FAILED_PRECONDITION when revision is not the
 current one (someone changed the firewall since it was read): read it
 again and retry. INVALID_ARGUMENT for a rule that breaks the rules in
@@ -1029,9 +1033,9 @@ effect on the running Server without a restart.
         }
     }
     cmd mail-ports help="Outbound mail ports" {
-        cmd request help="RequestServerMailPorts asks for ports 25 and 465 to be opened for a Server's incoming mail" {
+        cmd request help="Asks for ports 25 and 465 to be opened for a Server's incoming mail" {
             long_help #"""
-RequestServerMailPorts asks for ports 25 and 465 to be opened for a
+Asks for ports 25 and 465 to be opened for a
 Server's incoming mail. Sending mail on ports 25 and 465 is not available
 yet, so an open port does not let the Server send on them: send through
 port 587, which is always open. Phron answers after a waiting period; until
@@ -1047,9 +1051,9 @@ IPv4 Address has no address the ports could open on, and is refused.
         }
     }
     cmd media help="Install media" {
-        cmd attach help="AttachInstallMedia attaches an installer image (a Custom Operating System of kind INSTALL_MEDIA) to a Server as a CD-ROM, so the Server can install a system from it" {
+        cmd attach help="Attaches an installer image (a Custom Operating System of kind INSTALL_MEDIA) to a Server as a CD-ROM, so the Server can install a system from it" {
             long_help #"""
-AttachInstallMedia attaches an installer image (a Custom Operating System
+Attaches an installer image (a Custom Operating System
 of kind INSTALL_MEDIA) to a Server as a CD-ROM, so the Server can install a
 system from it. The Server gets its own copy of the image, which counts in
 the Server's storage until it is detached or the Server is deleted. The
@@ -1066,9 +1070,9 @@ image that is not the caller's. Idempotent for an image already attached.
             arg <SERVER_ID> help=""
             arg <INSTALL_MEDIA_ID> help="The id of a Custom Operating System of kind INSTALL_MEDIA."
         }
-        cmd detach help="DetachInstallMedia removes an installer image from a Server and deletes the Server's copy of it; the Custom Operating System itself stays" {
+        cmd detach help="Removes an installer image from a Server and deletes the Server's copy of it; the Custom Operating System itself stays" {
             long_help #"""
-DetachInstallMedia removes an installer image from a Server and deletes the
+Removes an installer image from a Server and deletes the
 Server's copy of it; the Custom Operating System itself stays. Works in any
 power state: a running guest's CD-ROM is ejected at once. FAILED_PRECONDITION
 unless the Server is built (running or stopped) and not quarantined.
@@ -1079,9 +1083,9 @@ Idempotent for an image that is not attached.
         }
     }
     cmd rescue help="The rescue system" {
-        cmd enable help="EnableRescue boots the platform's rescue system once, at the Server's next start or restart (any power state; a running Server keeps its own system until then, and is marked as needing a restart)" {
+        cmd enable help="Boots the platform's rescue system once, at the Server's next start or restart (any power state; a running Server keeps its own system until then, and is marked as needing a restart)" {
             long_help #"""
-EnableRescue boots the platform's rescue system once, at the Server's next
+Boots the platform's rescue system once, at the Server's next
 start or restart (any power state; a running Server keeps its own system until
 then, and is marked as needing a restart). The rescue system is a platform
 rescue ISO, attached as an installer image with boot order first: the Server
@@ -1097,9 +1101,9 @@ not the caller's.
 """#
             arg <SERVER_ID> help=""
         }
-        cmd disable help="DisableRescue cancels a rescue boot that is armed and has not happened yet, and otherwise does nothing: a Server boots its own disk at every start that is not a rescue boot" {
+        cmd disable help="Cancels a rescue boot that is armed and has not happened yet, and otherwise does nothing: a Server boots its own disk at every start that is not a rescue boot" {
             long_help #"""
-DisableRescue cancels a rescue boot that is armed and has not happened yet,
+Cancels a rescue boot that is armed and has not happened yet,
 and otherwise does nothing: a Server boots its own disk at every start that is
 not a rescue boot. Works in any power state and whether or not the rescue system
 is offered. Idempotent for a Server with no armed rescue boot. FAILED_PRECONDITION
@@ -1108,8 +1112,8 @@ while the Server is quarantined or still being built or removed.
             arg <SERVER_ID> help=""
         }
     }
-    cmd list help="ListServers lists the Organization's Servers, newest first" {
-        long_help "ListServers lists the Organization's Servers, newest first."
+    cmd list help="Lists the Organization's Servers, newest first" {
+        long_help "Lists the Organization's Servers, newest first."
         flag --include-deleted help="Include Servers in state DELETED. Off by default."
         flag "--workspace-id --workspace" help="Only this Workspace's Servers; empty means every Workspace of the Organization. A Workspace of another Organization answers NOT_FOUND." {
             arg <workspace-id>
@@ -1118,15 +1122,16 @@ while the Server is quarantined or still being built or removed.
             arg <dry-run>
         }
     }
-    cmd get help="server get" {
+    cmd get help="Get server" {
+        long_help "Get server"
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
         }
         arg <SERVER_ID> help=""
     }
-    cmd create help="CreateServer creates a Server and starts its build" {
+    cmd create help="Creates a Server and starts its build" {
         long_help #"""
-CreateServer creates a Server and starts its build. Billing starts when it
+Creates a Server and starts its build. Billing starts when it
 is accepted. FAILED_PRECONDITION when the balance is not positive or the
 Organization has not completed its account setup (once complete, it stays complete);
 RESOURCE_EXHAUSTED when the platform has no room for another Server of that
@@ -1215,9 +1220,9 @@ same request_id with different fields is ALREADY_EXISTS.
         flag --fresh-own-prefix help="Buy the own /64 fresh: the /64 a plain purchase would take back (the most recently released of the Organization's, which it may take back for ten days) is given up for good, and the one-time switch fee (QuoteServerResponse.own_prefix_switch_price) is billed once to the Workspace. With no /64 to take back the purchase is a plain one and costs nothing. INVALID_ARGUMENT without own_prefix. Part of what an idempotent retry must repeat."
         arg <NAME> help="The customer's name for the Server, 1 to 63 characters."
     }
-    cmd delete help="DeleteServer deletes a Server and its disk, and releases its IPv6 addresses, for good" {
+    cmd delete help="Deletes a Server and its disk, and releases its IPv6 addresses, for good" {
         long_help #"""
-DeleteServer deletes a Server and its disk, and releases its IPv6 addresses,
+Deletes a Server and its disk, and releases its IPv6 addresses,
 for good. Its disk backups stay for up to seven days and can start a new Server
 until then (CreateServerRequest.restore_from_disk_backup_id). Its IPv4
 Addresses are detached and kept, unless delete_ipv4_addresses is set: they stay
@@ -1230,9 +1235,9 @@ idempotent. The response carries the Server in state DELETING.
         flag --yes help="Do it without asking"
         arg <SERVER_ID> help=""
     }
-    cmd start help="StartServer powers a stopped Server on: a cold boot, as if it were switched on" {
+    cmd start help="Powers a stopped Server on: a cold boot, as if it were switched on" {
         long_help #"""
-StartServer powers a stopped Server on: a cold boot, as if it were switched
+Powers a stopped Server on: a cold boot, as if it were switched
 on. Idempotent for a Server that is running; FAILED_PRECONDITION while it is
 being created or deleted, while it is quarantined, or while the Workspace's
 balance is not ok (the message says to add credit; the platform starts the
@@ -1244,9 +1249,9 @@ size first.
 """#
         arg <SERVER_ID> help=""
     }
-    cmd stop help="StopServer powers a Server off: gracefully by default, asking the guest to shut down, or at once when force is set (the same as pulling the power)" {
+    cmd stop help="Powers a Server off: gracefully by default, asking the guest to shut down, or at once when force is set (the same as pulling the power)" {
         long_help #"""
-StopServer powers a Server off: gracefully by default, asking the guest to
+Powers a Server off: gracefully by default, asking the guest to
 shut down, or at once when force is set (the same as pulling the power). A
 stopped Standard or Lite Server is not charged for its vCPUs and memory in
 an hour it stays stopped for the whole of; its disk and its address still
@@ -1257,17 +1262,17 @@ stopped; FAILED_PRECONDITION while it is being created or deleted.
         flag --force help="Power off at once instead of asking the guest to shut down. The guest can lose data it has not written to disk."
         arg <SERVER_ID> help=""
     }
-    cmd restart help="RebootServer asks the guest to restart" {
+    cmd restart help="Asks the guest to restart" {
         long_help #"""
-RebootServer asks the guest to restart. FAILED_PRECONDITION unless the
+Asks the guest to restart. FAILED_PRECONDITION unless the
 Server is running.
 """#
         flag --force help="Restart it hard: power off at once, then on"
         arg <SERVER_ID> help=""
     }
-    cmd resize help="ResizeServer changes a Server's vCPUs, memory and disk" {
+    cmd resize help="Changes a Server's vCPUs, memory and disk" {
         long_help #"""
-ResizeServer changes a Server's vCPUs, memory and disk. The new size keeps
+Changes a Server's vCPUs, memory and disk. The new size keeps
 the size rules in effect (INVALID_ARGUMENT naming the problems, as
 QuoteServer does), keeps the Server's tier (a change of tier is
 INVALID_ARGUMENT) and never shrinks the disk (INVALID_ARGUMENT). A size the
@@ -1331,9 +1336,9 @@ from then on.
         flag --fresh-own-prefix help="Buy the own /64 fresh, as CreateServerRequest.fresh_own_prefix does: the /64 a plain purchase would take back is given up, and the switch fee (QuoteServerResizeResponse.own_prefix_switch_price) is billed once. Only a resize that buys an own /64 for a Server without one (own_prefix true): INVALID_ARGUMENT otherwise."
         arg <SERVER_ID> help=""
     }
-    cmd change-series help="ChangeServerSeries moves a Server to a host of another series in the same Location" {
+    cmd change-series help="Moves a Server to a host of another series in the same Location" {
         long_help #"""
-ChangeServerSeries moves a Server to a host of another series in the same
+Moves a Server to a host of another series in the same
 Location. A cold move, only on the customer's request: the platform never
 does it by itself. The Server is stopped if it is running, moved, and
 started again, so it restarts (a Server that was stopped stays stopped);
@@ -1367,9 +1372,9 @@ other fields it is ALREADY_EXISTS.
         }
         arg <SERVER_ID> help=""
     }
-    cmd reverse-dns help="SetServerIpv6ReverseDns sets the reverse DNS name (PTR) of the Server's IPv6 address, the address its guest is given: the name a remote server finds when it looks the address up" {
+    cmd reverse-dns help="Sets the reverse DNS name (PTR) of the Server's IPv6 address, the address its guest is given: the name a remote server finds when it looks the address up" {
         long_help #"""
-SetServerIpv6ReverseDns sets the reverse DNS name (PTR) of the Server's IPv6
+Sets the reverse DNS name (PTR) of the Server's IPv6
 address, the address its guest is given: the name a remote server finds when
 it looks the address up. An empty name removes the name; the address then has
 no reverse DNS name. A name set here can take a few minutes to show
@@ -1385,9 +1390,9 @@ change.
         arg <SERVER_ID> help=""
         arg "[NAME]" help="The reverse DNS name: a host name such as \"mail.example.com\", without the trailing dot. Empty removes the name." required=#false
     }
-    cmd quote help="QuoteServer checks a size against the size rules in effect and prices it" {
+    cmd quote help="Checks a size against the size rules in effect and prices it" {
         long_help #"""
-QuoteServer checks a size against the size rules in effect and prices it.
+Checks a size against the size rules in effect and prices it.
 A size that breaks a rule comes back with its problems and no price; this
 is an answer, not an error. The create form calls it as the customer
 edits the size.
@@ -1441,9 +1446,9 @@ edits the size.
             arg <dry-run>
         }
     }
-    cmd quote-commitment help="QuoteServerCommitment shows what the Organization's commitments cover of a Server's size, what stays uncovered at the list price, and, for a caller that may buy a commitment, the offers for sale and a preview of committing the uncovered part" {
+    cmd quote-commitment help="Shows what the Organization's commitments cover of a Server's size, what stays uncovered at the list price, and, for a caller that may buy a commitment, the offers for sale and a preview of committing the uncovered part" {
         long_help #"""
-QuoteServerCommitment shows what the Organization's commitments cover of a
+Shows what the Organization's commitments cover of a
 Server's size, what stays uncovered at the list price, and, for a caller
 that may buy a commitment, the offers for sale and a preview of committing
 the uncovered part. Send the offer, the total and the lines of the preview
@@ -1473,9 +1478,9 @@ A quote must set `ordered_sale`, or it is refused.
             arg <dry-run>
         }
     }
-    cmd quote-resize help="QuoteServerResize is the dry run of ResizeServer: for the same Server, `size` and `prefer_restart` it answers whether ResizeServer would be refused and, if not, what it would do (outcome, restarts)" {
+    cmd quote-resize help="Is the dry run of ResizeServer: for the same Server, `size` and `prefer_restart` it answers whether ResizeServer would be refused and, if not, what it would do (outcome, restarts)" {
         long_help #"""
-QuoteServerResize is the dry run of ResizeServer: for the same Server,
+Is the dry run of ResizeServer: for the same Server,
 `size` and `prefer_restart` it answers whether ResizeServer would be refused
 and, if not, what it would do (outcome, restarts). It writes and holds
 nothing, so a later ResizeServer can still be refused, for example because
@@ -1507,9 +1512,9 @@ Organization.
         }
         arg <SERVER_ID> help=""
     }
-    cmd quote-resize-limit help="QuoteServerResizeLimit takes two of vCPUs, memory and disk and answers the smallest and the largest value of the third that ResizeServer would accept now for this Server, in its series and Location, under the size rules, with its own allocation counted as free" {
+    cmd quote-resize-limit help="Takes two of vCPUs, memory and disk and answers the smallest and the largest value of the third that ResizeServer would accept now for this Server, in its series and Location, under the size rules, with its own allocation counted as free" {
         long_help #"""
-QuoteServerResizeLimit takes two of vCPUs, memory and disk and answers the
+Takes two of vCPUs, memory and disk and answers the
 smallest and the largest value of the third that ResizeServer would accept
 now for this Server, in its series and Location, under the size rules, with
 its own allocation counted as free. The disk's smallest value is never
@@ -1534,9 +1539,9 @@ Server of another Organization.
         }
         arg <SERVER_ID> help=""
     }
-    cmd quote-series-change help="QuoteServerSeriesChange answers, for each other series in the Server's Location, the size the Server would have there (target_size: another series sells other memory and disks, so the exact current size seldom fits), its price and whether the change would fit now, starting from the Server's current size or from `size` when given" {
+    cmd quote-series-change help="Answers, for each other series in the Server's Location, the size the Server would have there (target_size: another series sells other memory and disks, so the exact current size seldom fits), its price and whether the change would fit now, starting from the Server's current size or from `size` when given" {
         long_help #"""
-QuoteServerSeriesChange answers, for each other series in the Server's
+Answers, for each other series in the Server's
 Location, the size the Server would have there (target_size: another series
 sells other memory and disks, so the exact current size seldom fits), its
 price and whether the change would fit now, starting from the Server's
@@ -1554,9 +1559,9 @@ NOT_FOUND for a Server of another Organization.
         }
         arg <SERVER_ID> help=""
     }
-    cmd pricing help="GetServerPricing returns the Server Price in effect and the size rules that go with it" {
+    cmd pricing help="Returns the Server Price in effect and the size rules that go with it" {
         long_help #"""
-GetServerPricing returns the Server Price in effect and the size rules
+Returns the Server Price in effect and the size rules
 that go with it. When no Server Price has been set yet, price and
 rules are absent and no Server can be created.
 """#
@@ -1567,9 +1572,9 @@ rules are absent and no Server can be created.
             arg <dry-run>
         }
     }
-    cmd traffic help="GetServerTraffic returns a Server's network traffic in hourly buckets over a time range" {
+    cmd traffic help="Returns a Server's network traffic in hourly buckets over a time range" {
         long_help #"""
-GetServerTraffic returns a Server's network traffic in hourly buckets
+Returns a Server's network traffic in hourly buckets
 over a time range. An hour with no measurement has no bucket, which is not
 the same as zero traffic.
 """#
@@ -1613,9 +1618,9 @@ An operand that names the Server is written [user@]<server>:<path>, and its addr
     }
 }
 cmd ssh-key help="SSH keys" {
-    cmd list help="ListSshKeys lists a Workspace's saved SSH keys, or every Workspace's when workspace_id is empty" {
+    cmd list help="Lists a Workspace's saved SSH keys, or every Workspace's when workspace_id is empty" {
         long_help #"""
-ListSshKeys lists a Workspace's saved SSH keys, or every Workspace's when
+Lists a Workspace's saved SSH keys, or every Workspace's when
 workspace_id is empty.
 """#
         flag "--workspace-id --workspace" help="Only this Workspace's keys; empty means every Workspace of the Organization. A Workspace of another Organization answers NOT_FOUND." {
@@ -1625,9 +1630,9 @@ workspace_id is empty.
             arg <dry-run>
         }
     }
-    cmd create help="CreateSshKey saves a public key in a Workspace" {
+    cmd create help="Saves a public key in a Workspace" {
         long_help #"""
-CreateSshKey saves a public key in a Workspace. INVALID_ARGUMENT for a key
+Saves a public key in a Workspace. INVALID_ARGUMENT for a key
 that is not a valid OpenSSH public key; ALREADY_EXISTS when the Workspace
 already has a key with that fingerprint (another Workspace may save the
 same key); NOT_FOUND for a Workspace of another Organization.
@@ -1640,9 +1645,9 @@ same key); NOT_FOUND for a Workspace of another Organization.
         }
         arg <NAME> help=""
     }
-    cmd delete help="DeleteSshKey removes a saved key" {
+    cmd delete help="Removes a saved key" {
         long_help #"""
-DeleteSshKey removes a saved key. Servers already created with it keep it.
+Removes a saved key. Servers already created with it keep it.
 Idempotent. NOT_FOUND for a key of another Workspace or Organization.
 """#
         flag --yes help="Do it without asking"
@@ -1651,9 +1656,9 @@ Idempotent. NOT_FOUND for a key of another Workspace or Organization.
 }
 cmd storage help="Object Storage" {
     cmd bucket help=Buckets {
-        cmd list help="ListStorageBuckets lists the buckets of the storage the request names, with size and object count" {
+        cmd list help="Lists the buckets of the storage the request names, with size and object count" {
             long_help #"""
-ListStorageBuckets lists the buckets of the storage the request names, with
+Lists the buckets of the storage the request names, with
 size and object count. The storage itself is the source of truth for
 buckets, so buckets made with an S3 tool appear here too. Empty before the
 storage exists.
@@ -1672,9 +1677,9 @@ Roles: Admin, Developer, Viewer.
                 arg <dry-run>
             }
         }
-        cmd create help="CreateStorageBucket creates a bucket in the storage the request names: a dedicated storage (dedicated_hive_id), or the Workspace's shared storage in a Location" {
+        cmd create help="Creates a bucket in the storage the request names: a dedicated storage (dedicated_hive_id), or the Workspace's shared storage in a Location" {
             long_help #"""
-CreateStorageBucket creates a bucket in the storage the request names: a
+Creates a bucket in the storage the request names: a
 dedicated storage (dedicated_hive_id), or the Workspace's shared storage in a
 Location. When the Workspace has no shared storage in that Location yet, this
 creates it too, which needs a Spend state that allows new spending
@@ -1706,9 +1711,9 @@ Roles: Admin, Developer.
             }
             arg <NAME> help="An S3 bucket name; unique within the storage it is created in only. In shared storage this is the customer's part only, at most 52 characters: the bucket is created as bucket_name_prefix + name, and the response (and every other call) carries the full name."
         }
-        cmd delete help="DeleteStorageBucket deletes an EMPTY bucket (FAILED_PRECONDITION otherwise), as S3 does" {
+        cmd delete help="Deletes an EMPTY bucket (FAILED_PRECONDITION otherwise), as S3 does" {
             long_help #"""
-DeleteStorageBucket deletes an EMPTY bucket (FAILED_PRECONDITION
+Deletes an EMPTY bucket (FAILED_PRECONDITION
 otherwise), as S3 does. FAILED_PRECONDITION too while Phron has content in
 the bucket taken down.
 Roles: Admin.
@@ -1725,9 +1730,9 @@ Roles: Admin.
             flag --yes help="Do it without asking"
             arg <NAME> help="The bucket's full name, as ListStorageBuckets returns it."
         }
-        cmd set-limit help="SetStorageBucketLimit sets a bucket's optional size limit, a spend guard, on an existing bucket (NOT_FOUND otherwise)" {
+        cmd set-limit help="Sets a bucket's optional size limit, a spend guard, on an existing bucket (NOT_FOUND otherwise)" {
             long_help #"""
-SetStorageBucketLimit sets a bucket's optional size limit, a spend guard,
+Sets a bucket's optional size limit, a spend guard,
 on an existing bucket (NOT_FOUND otherwise). Takes effect while the
 bucket is in use, but not at once everywhere: the response carries a limit_state that
 tells how far it has got.
@@ -1747,9 +1752,9 @@ Roles: Admin, Developer.
             }
             arg <BUCKET_NAME> help="The bucket's full name, as ListStorageBuckets returns it."
         }
-        cmd clear-limit help="ClearStorageBucketLimit removes a bucket's limit" {
+        cmd clear-limit help="Removes a bucket's limit" {
             long_help #"""
-ClearStorageBucketLimit removes a bucket's limit. Idempotent.
+Removes a bucket's limit. Idempotent.
 Roles: Admin, Developer.
 """#
             flag "--workspace-id --workspace" help="The Workspace (its id) this call is about: the Workspace's own storage. Empty means the Organization's default Workspace. A Workspace of another Organization answers NOT_FOUND." {
@@ -1765,9 +1770,9 @@ Roles: Admin, Developer.
         }
     }
     cmd hive help="Dedicated Hives" {
-        cmd quote help="QuoteDedicatedHive answers, before the customer confirms, what dedicated storage (the Organization's own, shared with no other Organization) in a Location costs and includes, in the currency of the Wallet that pays for the Workspace; whether it can be created there now; and how many of the Organization's allowed dedicated storages are in use" {
+        cmd quote help="Answers, before the customer confirms, what dedicated storage (the Organization's own, shared with no other Organization) in a Location costs and includes, in the currency of the Wallet that pays for the Workspace; whether it can be created there now; and how many of the Organization's allowed dedicated storages are in use" {
             long_help #"""
-QuoteDedicatedHive answers, before the customer confirms, what dedicated
+Answers, before the customer confirms, what dedicated
 storage (the Organization's own, shared with no other Organization) in a
 Location costs and includes, in the currency of the Wallet that pays for
 the Workspace; whether it can be created there now; and how many of the
@@ -1785,9 +1790,9 @@ Roles: Admin, Developer, Viewer.
                 arg <dry-run>
             }
         }
-        cmd create help="CreateDedicatedHive creates dedicated storage in a Workspace and returns at once: it is built in the background and its state moves from PROVISIONING to ACTIVE (or FAILED)" {
+        cmd create help="Creates dedicated storage in a Workspace and returns at once: it is built in the background and its state moves from PROVISIONING to ACTIVE (or FAILED)" {
             long_help #"""
-CreateDedicatedHive creates dedicated storage in a Workspace and returns at
+Creates dedicated storage in a Workspace and returns at
 once: it is built in the background and its state moves from PROVISIONING
 to ACTIVE (or FAILED). Its first blocks are bought with it: the storage
 reserves the usable bytes of block_count blocks of the kind named (see
@@ -1829,9 +1834,9 @@ Roles: Admin, Developer.
             }
             arg <NAME> help="The customer's name for it, 1 to 63 characters of letters, digits, spaces, `-`, `_` and `.` (INVALID_ARGUMENT otherwise)."
         }
-        cmd list help="ListDedicatedHives lists the Workspace's dedicated storages that are not deleted, oldest first, with the Organization's limit" {
+        cmd list help="Lists the Workspace's dedicated storages that are not deleted, oldest first, with the Organization's limit" {
             long_help #"""
-ListDedicatedHives lists the Workspace's dedicated storages that are not
+Lists the Workspace's dedicated storages that are not
 deleted, oldest first, with the Organization's limit.
 Roles: Admin, Developer, Viewer.
 """#
@@ -1842,9 +1847,9 @@ Roles: Admin, Developer, Viewer.
                 arg <dry-run>
             }
         }
-        cmd buy-blocks help="BuyDedicatedHiveBlocks adds block_count blocks of the kind named by block (StorageBlock.key, from GetStorageAvailability) to a dedicated storage: their usable bytes are reserved from then on, billed at the storage rate whether they are filled or not" {
+        cmd buy-blocks help="Adds block_count blocks of the kind named by block (StorageBlock.key, from GetStorageAvailability) to a dedicated storage: their usable bytes are reserved from then on, billed at the storage rate whether they are filled or not" {
             long_help #"""
-BuyDedicatedHiveBlocks adds block_count blocks of the kind named by block
+Adds block_count blocks of the kind named by block
 (StorageBlock.key, from GetStorageAvailability) to a dedicated storage:
 their usable bytes are reserved from then on, billed
 at the storage rate whether they are filled or not. It is all or nothing:
@@ -1877,9 +1882,9 @@ Roles: Admin, Developer.
         }
     }
     cmd key help="Access keys" {
-        cmd list help="ListStorageKeys lists the Workspace's Storage Access Keys in the storage the request names: each key's name, access key id, permission preset, bucket or folder scope, status and expiry" {
+        cmd list help="Lists the Workspace's Storage Access Keys in the storage the request names: each key's name, access key id, permission preset, bucket or folder scope, status and expiry" {
             long_help #"""
-ListStorageKeys lists the Workspace's Storage Access Keys in the storage the
+Lists the Workspace's Storage Access Keys in the storage the
 request names: each key's name, access key id, permission preset, bucket or
 folder scope, status and expiry. It never returns a secret; that appears
 only in the response of CreateStorageKey. `created_by` narrows the list to
@@ -1901,9 +1906,9 @@ the keys one member or API client created. Roles: Admin, Developer, Viewer.
                 arg <dry-run>
             }
         }
-        cmd create help="CreateStorageKey creates a Storage Access Key" {
+        cmd create help="Creates a Storage Access Key" {
             long_help #"""
-CreateStorageKey creates a Storage Access Key. Its response is the only
+Creates a Storage Access Key. Its response is the only
 place the secret ever appears.
 Roles: Admin, Developer. A shared storage holds at most 20 keys and a dedicated
 storage at most 50 (FAILED_PRECONDITION beyond that).
@@ -1938,9 +1943,9 @@ storage at most 50 (FAILED_PRECONDITION beyond that).
             }
             arg <NAME> help="A name for the key, shown in lists: 1 to 64 characters after leading and trailing spaces are removed, with no control characters (INVALID_ARGUMENT otherwise)."
         }
-        cmd suspend help="SuspendStorageKey cuts a key off without deleting it" {
+        cmd suspend help="Cuts a key off without deleting it" {
             long_help #"""
-SuspendStorageKey cuts a key off without deleting it. Idempotent. An Admin
+Cuts a key off without deleting it. Idempotent. An Admin
 may suspend any key of the Workspace; a Developer only a key they created
 (PERMISSION_DENIED for another member's key, and for a key made before
 creators were recorded).
@@ -1950,9 +1955,9 @@ creators were recorded).
             }
             arg <KEY_ID> help="The key's id (StorageKeyItem.id, from ListStorageKeys)."
         }
-        cmd resume help="ResumeStorageKey re-enables a suspended key" {
+        cmd resume help="Re-enables a suspended key" {
             long_help #"""
-ResumeStorageKey re-enables a suspended key. Idempotent; an expired key
+Re-enables a suspended key. Idempotent; an expired key
 cannot be resumed (FAILED_PRECONDITION). Never changes the key's
 created_by. A Personal Key whose owner has left (creator_left_at) comes
 back as a Workspace Key when anyone but that owner resumes it; that
@@ -1966,9 +1971,9 @@ Roles: Admin (any key of the Workspace), Developer (only a key they created).
             }
             arg <KEY_ID> help="The key's id (StorageKeyItem.id, from ListStorageKeys)."
         }
-        cmd delete help="DeleteStorageKey removes a key for good" {
+        cmd delete help="Removes a key for good" {
             long_help #"""
-DeleteStorageKey removes a key for good. Idempotent. Who may delete which
+Removes a key for good. Idempotent. Who may delete which
 key is the rule of SuspendStorageKey.
 Roles: Admin (any key of the Workspace), Developer (only a key they created;
 PERMISSION_DENIED for another member's key).
@@ -1979,9 +1984,9 @@ PERMISSION_DENIED for another member's key).
             flag --yes help="Do it without asking"
             arg <KEY_ID> help="The key's id (StorageKeyItem.id, from ListStorageKeys)."
         }
-        cmd suspend-by-member help="SuspendStorageKeysByMember suspends every Personal Key of the Workspace's storage that the named member owns, in every Location: the offboarding step when a person leaves" {
+        cmd suspend-by-member help="Suspends every Personal Key of the Workspace's storage that the named member owns, in every Location: the offboarding step when a person leaves" {
             long_help #"""
-SuspendStorageKeysByMember suspends every Personal Key of the Workspace's
+Suspends every Personal Key of the Workspace's
 storage that the named member owns, in every Location: the offboarding step
 when a person leaves. Workspace Keys are never matched. Admin only.
 Idempotent; a member who owns no key suspends none.
@@ -1993,9 +1998,9 @@ Roles: Admin.
             flag --yes help="Do it without asking"
             arg <CREATED_BY> help="The member whose Personal Keys are suspended: StorageKeyItem.owner. Required."
         }
-        cmd dismiss-notice help="DismissStorageKeyCreatorNotice marks as handled the notice that a Workspace Key was created by a member who has since left (creator_left_at)" {
+        cmd dismiss-notice help="Marks as handled the notice that a Workspace Key was created by a member who has since left (creator_left_at)" {
             long_help #"""
-DismissStorageKeyCreatorNotice marks as handled the notice that a
+Marks as handled the notice that a
 Workspace Key was created by a member who has since left (creator_left_at).
 Admin only. Idempotent, and nothing about the key itself changes.
 FAILED_PRECONDITION for a Personal Key.
@@ -2007,9 +2012,9 @@ Roles: Admin.
             arg <KEY_ID> help="The key's id (StorageKeyItem.id, from ListStorageKeys)."
         }
     }
-    cmd overview help="GetStorageOverview returns the Organization's storage state, endpoint, usage, cost this month and price" {
+    cmd overview help="Returns the Organization's storage state, endpoint, usage, cost this month and price" {
         long_help #"""
-GetStorageOverview returns the Organization's storage state, endpoint,
+Returns the Organization's storage state, endpoint,
 usage, cost this month and price. Safe to call before any storage exists
 (state NOT_CREATED).
 Roles: Admin, Developer, Viewer.
@@ -2027,9 +2032,9 @@ Roles: Admin, Developer, Viewer.
             arg <dry-run>
         }
     }
-    cmd usage help="GetStorageUsageSeries returns the Organization's Object Storage usage of one UTC month, day by day: the average billed storage and the bytes sent out, split into data sent to the internet (billed) and data sent to Phron Servers (not charged)" {
+    cmd usage help="Returns the Organization's Object Storage usage of one UTC month, day by day: the average billed storage and the bytes sent out, split into data sent to the internet (billed) and data sent to Phron Servers (not charged)" {
         long_help #"""
-GetStorageUsageSeries returns the Organization's Object Storage usage of one
+Returns the Organization's Object Storage usage of one
 UTC month, day by day: the average billed storage and the bytes sent out,
 split into data sent to the internet (billed) and data sent to Phron Servers
 (not charged). It covers all of the Organization's storage (every
@@ -2047,9 +2052,9 @@ does not reach it).
         }
         arg <MONTH> help="\"YYYY-MM\" (UTC); empty means the current UTC month."
     }
-    cmd availability help="GetStorageAvailability tells what the platform can create in a Location now, so clients ask the platform and never assume a fixed ceiling" {
+    cmd availability help="Tells what the platform can create in a Location now, so clients ask the platform and never assume a fixed ceiling" {
         long_help #"""
-GetStorageAvailability tells what the platform can create in a Location
+Tells what the platform can create in a Location
 now, so clients ask the platform and never assume a fixed ceiling.
 Safe to call before any storage exists. For DEDICATED it also lists the
 blocks of dedicated storage that can be bought now (StorageBlock).
@@ -2070,9 +2075,9 @@ Roles: Admin, Developer, Viewer.
             arg <dry-run>
         }
     }
-    cmd delete help="DeleteStorage deletes one storage of the Workspace, shared or dedicated (DeleteStorageRequest.dedicated_hive_id), and every object in it, for good" {
+    cmd delete help="Deletes one storage of the Workspace, shared or dedicated (DeleteStorageRequest.dedicated_hive_id), and every object in it, for good" {
         long_help #"""
-DeleteStorage deletes one storage of the Workspace, shared or dedicated
+Deletes one storage of the Workspace, shared or dedicated
 (DeleteStorageRequest.dedicated_hive_id), and every object in it, for good.
 Needs the typed confirmation. A dedicated storage's fee is billed through
 the end of the hour the deletion started in. FAILED_PRECONDITION while
