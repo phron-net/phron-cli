@@ -183,16 +183,16 @@ fields are ALREADY_EXISTS.
         flag "--workspace-id --workspace" help="The Workspace it belongs to; empty is the Organization's default Workspace." {
             arg <workspace-id>
         }
-        flag --disk-backup help="" {
+        flag --disk-backup help="JSON with: diskBackupId, serverId (--schema describes them)" {
             arg <JSON>
         }
-        flag --bucket-object help="" {
+        flag --bucket-object help="JSON with: bucket, objectKey (--schema describes them)" {
             arg <JSON>
         }
         flag --custom-operating-system-id help="A copy of this Custom Operating System (it must be READY)." {
             arg <custom-operating-system-id>
         }
-        flag --url help="A file the platform downloads from an https URL (a vendor's cloud image, an installer ISO from a mirror). See CustomOperatingSystemUrlSource." {
+        flag --url help="A file the platform downloads from an https URL (a vendor's cloud image, an installer ISO from a mirror). See CustomOperatingSystemUrlSource. JSON with: httpsUrl, sha256 (--schema describes them)" {
             arg <JSON>
         }
         flag --location help="The Location to store it in. Empty means the source's Location (a disk backup's Server's, a Custom Operating System's own). An object in a bucket or a URL needs one (the bucket's Location is not used: the disk is copied inside the platform). A disk backup cannot be saved to another Location (INVALID_ARGUMENT): copy the Custom Operating System instead." {
@@ -604,7 +604,7 @@ ALREADY_EXISTS for a request_id used before with different fields.
                 choices round-robin least-connections source-hash
             }
         }
-        flag --listeners help="" var=#true {
+        flag --listeners help="JSON with: healthCheck, port, proxyProtocol, targetPort (--schema describes them)" var=#true {
             arg <JSON>
         }
         flag --target-server-ids help="The Servers to send connections to, by id: Servers of the same Workspace and Location. An address cannot be a target." var=#true {
@@ -650,10 +650,10 @@ or nothing changes. The Workspace, Location and address never change.
                 choices round-robin least-connections source-hash
             }
         }
-        flag --listeners help="Left out leaves the listeners." {
+        flag --listeners help="Left out leaves the listeners. JSON with: listeners (--schema describes them)" {
             arg <JSON>
         }
-        flag --targets help="Left out leaves the targets." {
+        flag --targets help="Left out leaves the targets. JSON with: serverIds (--schema describes them)" {
             arg <JSON>
         }
         arg <LOAD_BALANCER_ID> help=""
@@ -1009,7 +1009,7 @@ again and retry. INVALID_ARGUMENT for a rule that breaks the rules in
 ServerFirewallRule, or a list longer than the platform allows. Takes
 effect on the running Server without a restart.
 """#
-            flag --rules help="The complete ordered rule list; an empty list removes every rule." var=#true {
+            flag --rules help="The complete ordered rule list; an empty list removes every rule. JSON with: action, description, direction, ipProtocol, ports, remotePrefix (--schema describes them)" var=#true {
                 arg <JSON>
             }
             flag --default-inbound-action help=Required. {
@@ -1154,7 +1154,7 @@ same request_id with different fields is ALREADY_EXISTS.
         flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry, so a retry cannot create a second Server. Required. Scoped to the Organization." {
             arg <request-id>
         }
-        flag --size help="The size, which must keep the size rules in effect (INVALID_ARGUMENT otherwise, naming the problems as QuoteServer does). The Server is billed under the Server Price in effect at creation." {
+        flag --size help="The size, which must keep the size rules in effect (INVALID_ARGUMENT otherwise, naming the problems as QuoteServer does). The Server is billed under the Server Price in effect at creation. JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --restore-from-disk-backup-id help="Start the new Server from a disk backup: the id of a ServerDiskBackup (of any kind) of a DELETED Server of this same Organization (ListServers with include_deleted finds it; its disk backups stay for seven days after the deletion). The new Server is built as usual (its own address, its own SSH keys, the size above) and takes the backed-up disk, so its files are the backup's and its address is new; it has the Operating System of the Server the backup came from (this request's operating_system_id is then ignored). The size's disk must be at least the backup's disk_gib (INVALID_ARGUMENT otherwise). FAILED_PRECONDITION when the backup's Server still exists (restore its disk in place with RestoreServerDisk), when the backup is not READY, or when a Server made from that Server's disk backups already exists (delete it first: a Server's disk can be brought back once at a time). Empty: a Server from an Operating System, as before." {
@@ -1178,7 +1178,7 @@ same request_id with different fields is ALREADY_EXISTS.
         flag --private-network-ids help="Private Networks (PrivateNetwork.id) to attach the Server to at creation, at most 4. Each must be READY, in the Server's Workspace and Location (NOT_FOUND for one that is not the caller's, INVALID_ARGUMENT for another Workspace or Location). The platform configures the Server's interfaces on them when it boots. Part of what an idempotent retry must repeat." var=#true {
             arg <private-network-ids>
         }
-        flag --commitment help="Create the Server with this commitment, or not at all. A Lite Server is sold only with one. Quote it first (QuoteServerCommitment), then send the offer, total and lines the quote showed. The caller needs the right to buy a commitment, or the create is refused with PERMISSION_DENIED. The response then carries the order, and `server` is absent when the order is REFUSED." {
+        flag --commitment help="Create the Server with this commitment, or not at all. A Lite Server is sold only with one. Quote it first (QuoteServerCommitment), then send the offer, total and lines the quote showed. The caller needs the right to buy a commitment, or the create is refused with PERMISSION_DENIED. The response then carries the order, and `server` is absent when the order is REFUSED. JSON with: expectedTotal, lines, offerKey, offerVersion, requestId (--schema describes them)" {
             arg <JSON>
         }
         flag --own-prefix help="Buy the Server its own IPv6 /64, billed hourly at ServerPrice.own_prefix_hourly_price, instead of the free /120 block a Server has otherwise. Every size may buy one where the currency has a rate for it (QuoteServerResponse.own_prefix_eligible): INVALID_ARGUMENT with the problem \"own_prefix\" otherwise. Part of what an idempotent retry must repeat. An Organization buys at most five own /64s an hour, new Servers and resizes together; a further one is RESOURCE_EXHAUSTED, and its message says how many minutes to wait."
@@ -1311,11 +1311,11 @@ naming it, and FAILED_PRECONDITION for a growing resize while the Workspace
 is suspended (SuspendWorkspace). Returns once accepted; the Server's `size` reads the new size
 from then on.
 """#
-        flag --size help="" {
+        flag --size help="JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --prefer-restart help="Restart the Server onto the new size instead of keeping it running while it changes. Keeping a guest that rewrites its memory quickly running can pause it for up to (memory GiB / 110 MiB/s); a restart costs a fixed short outage. Ignored for a Server that is stopped, for a disk-only change, and for a resize that cannot keep the Server running anyway."
-        flag --commitment help="Resize with this commitment, or not at all. A resize that adds Lite usage needs one (see CreateServerRequest.commitment). Quote it first with QuoteServerCommitment and the new size. The caller needs the right to buy a commitment, or the resize is refused with PERMISSION_DENIED." {
+        flag --commitment help="Resize with this commitment, or not at all. A resize that adds Lite usage needs one (see CreateServerRequest.commitment). Quote it first with QuoteServerCommitment and the new size. The caller needs the right to buy a commitment, or the resize is refused with PERMISSION_DENIED. JSON with: expectedTotal, lines, offerKey, offerVersion, requestId (--schema describes them)" {
             arg <JSON>
         }
         flag --own-prefix help="Buy (true) or give up (false) the Server's own IPv6 /64 with this resize; absent keeps what the Server has. Any change gives the Server a NEW IPv6 address (a /64 of its own, or a /120 block) and restarts a running Server. true for a Server without its own /64 needs a currency with a rate for one (INVALID_ARGUMENT with the problem \"own_prefix\" otherwise). An Organization buys at most five own /64s an hour, new Servers and resizes together; a further one is RESOURCE_EXHAUSTED, and its message says how many minutes to wait." {
@@ -1359,7 +1359,7 @@ other fields it is ALREADY_EXISTS.
         flag --series-code help="The target series' code (ServerSeries.code). Required." {
             arg <series-code>
         }
-        flag --size help="Applied in the same restart; pass the target_size the quote gave for this series. Absent takes that same size." {
+        flag --size help="Applied in the same restart; pass the target_size the quote gave for this series. Absent takes that same size. JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --request-id help="Required. Makes a retry safe: see ChangeServerSeries." {
@@ -1392,7 +1392,7 @@ A size that breaks a rule comes back with its problems and no price; this
 is an answer, not an error. The create form calls it as the customer
 edits the size.
 """#
-        flag --size help="" {
+        flag --size help="JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --operating-system-id help="When set, the size is also checked against this Operating System's minimum disk." {
@@ -1459,7 +1459,7 @@ A quote must set `ordered_sale`, or it is refused.
         flag --series-code help="" {
             arg <series-code>
         }
-        flag --size help="The size to create, or the size a resize goes to." {
+        flag --size help="The size to create, or the size a resize goes to. JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --server-id help="A resize: the Server. Its Workspace, Location and current size are read from it, and only what the new size adds is quoted (all of the vCPUs when the resize changes the tier or series). `workspace_id` and `location` are then ignored." {
@@ -1488,7 +1488,7 @@ or STOPPED, as ResizeServer; UNAVAILABLE when the answer cannot be
 determined right now (retry later). NOT_FOUND for a Server of another
 Organization.
 """#
-        flag --size help="The size the Server would have after the resize." {
+        flag --size help="The size the Server would have after the resize. JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --prefer-restart help="As ResizeServerRequest.prefer_restart: restart onto the new size instead of keeping the Server running."
@@ -1546,7 +1546,7 @@ not an error. Read-only; it holds nothing,
 so a later ChangeServerSeries can still be RESOURCE_EXHAUSTED.
 NOT_FOUND for a Server of another Organization.
 """#
-        flag --size help="The size the Server would have after the move; absent keeps its size." {
+        flag --size help="The size the Server would have after the move; absent keeps its size. JSON with: diskGib, memoryGib, tier, vcpus (--schema describes them)" {
             arg <JSON>
         }
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
@@ -1692,7 +1692,7 @@ Roles: Admin, Developer.
             flag --limit-bytes help="The new bucket's size limit in bytes, a spend guard (see SetStorageBucketLimit). Absent: no limit." {
                 arg <limit-bytes>
             }
-            flag --object-lock help="Makes the bucket lock-enabled (Governance mode), with an optional default retention. Asking again for a lock-enabled bucket that exists sets its default retention to the one asked for (none clears it)." {
+            flag --object-lock help="Makes the bucket lock-enabled (Governance mode), with an optional default retention. Asking again for a lock-enabled bucket that exists sets its default retention to the one asked for (none clears it). JSON with: defaultRetentionDays (--schema describes them)" {
                 arg <JSON>
             }
             flag --location help="The Location (Location.id) of the shared storage the bucket goes in. A Workspace has at most one shared storage per Location: the bucket goes in the one in this Location, and when the Workspace has none there yet this call creates it (the bucket is then made once the storage is ready). INVALID_ARGUMENT when it is not a Location or not offered for storage (GetStorageOverviewResponse.locations). Empty means the Workspace's only shared storage; INVALID_ARGUMENT when it has storage in two Locations, and, when it has none, the only offered Location (INVALID_ARGUMENT when more than one is offered)." {
@@ -1930,7 +1930,7 @@ storage at most 50 (FAILED_PRECONDITION beyond that).
                     choices workspace personal
                 }
             }
-            flag --folders help="Restrict the key to these folders instead of whole buckets. Not together with bucket_names, and not with the full preset (INVALID_ARGUMENT). At most 20; fewer may be accepted when their names are long (INVALID_ARGUMENT, with the reason)." var=#true {
+            flag --folders help="Restrict the key to these folders instead of whole buckets. Not together with bucket_names, and not with the full preset (INVALID_ARGUMENT). At most 20; fewer may be accepted when their names are long (INVALID_ARGUMENT, with the reason). JSON with: bucketName, prefix (--schema describes them)" var=#true {
                 arg <JSON>
             }
             flag --dedicated-hive-id help="The dedicated storage (DedicatedHive.id, from ListDedicatedHives) this call is about, one of the Workspace's. Empty means shared storage, in the Location `location` names. When set, `location` must be empty or the dedicated storage's own Location (INVALID_ARGUMENT otherwise); NOT_FOUND for a dedicated storage that is not the Workspace's or is deleted." {
