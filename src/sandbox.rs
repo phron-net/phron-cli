@@ -682,7 +682,7 @@ fn ssh_argv(program: &str, known_hosts: &str, line: SshLine) -> Vec<String> {
 fn scp(api: Api) -> RuntimeCommandSpec {
     let spec = spec("scp", "Copy files to or from a Sandbox with scp", Tier::Mutate)
         .with_long(
-            "phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path\n\nRuns your system's scp over the API. An operand in the Sandbox is written [user@]ID:path. What `phron sandbox ssh --help` says about the host key, logins and billing holds here too.",
+            "phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path\n\nRuns your system's scp over the API. An operand in the Sandbox is written [user@]ID:path. What `phron sandbox ssh --help` says about the host key, logins and billing holds here too.\n\nFor a folder of many small files, send one archive instead: scp waits for the Sandbox's reply several times for each file. This copies the folder notes into the Sandbox's home folder:\n\n  tar -cz notes | phron sandbox ssh ID 'tar -xz'",
         )
         .with_arg(passed_arg("Options of scp, then the sources and the target"));
     session(spec, move |context| {

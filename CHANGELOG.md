@@ -7,6 +7,7 @@
 - New `phron audit-log list`: who did what to your Servers and Sandboxes, and when, newest first.
 - `sandbox quota` also answers the rates of a running Sandbox and your Organization's limit in each Location.
 - Help of the Sandbox commands says when a resumed or forked Sandbox can have its files only, and what a new egress policy, a stable name after a delete and `costSoFar` do.
+- The help of `sandbox scp` says to send a folder of many small files as one archive, with the command.
 
 ## 0.9.1
 
