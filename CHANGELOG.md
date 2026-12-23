@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - Built on `github.com/phron-net/api` v0.122.0.
 - `server backup delete` takes `--discard-only-copy`, needed to delete the only copy of a Server's disk (after a restore that did not succeed). The data on that disk is then lost for good; `--yes` alone does not do it. `server backup list` marks such a copy.
