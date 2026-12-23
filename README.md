@@ -29,6 +29,7 @@ Each command signs in once, and the sign-in takes 30 requests a minute from one 
 | `ipv4`, `private-network`, `ssh-key`, `custom-os` | What a Server uses |
 | `file-system`, `load-balancer`, `storage` | File Systems, load balancers, Object Storage |
 | `workspace`, `cost` | Workspaces, their limits and what they cost |
+| `audit-log` | Who did what to your Servers and Sandboxes, and when |
 | `os`, `location`, `commitment-order` | Operating systems, Locations, commitment orders |
 | `sandbox` | Sandboxes, their templates and secrets; commands, files, `ssh` and `scp` in one |
 
@@ -65,6 +66,8 @@ phron server get web --fields server.id,server.state
 **Looking before acting.** `--dry-run` on a command that changes something prints the request and sends nothing; a Server typed by its name shows there as `<ID of web>`. `--schema` prints what a command takes and whether it reads, changes or destroys.
 
 **Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend`, `storage key suspend-by-member` and `sandbox timeouts` (a shorter lifetime deletes the Sandbox).
+
+**The only copy of a disk.** After a restore that did not succeed, a "Before restore" disk backup can be the only copy of the Server's disk. `server backup list` marks it (`Only copy of disk`; `onlyCopyOfDisk` in JSON). `server backup delete` is refused for it, with or without `--yes`, unless you also pass `--discard-only-copy`. The data on that disk is then lost for good.
 
 `--yes` guards against mistakes, it is not a permission. To limit what an agent can do, give it its own API client with a Role that allows only that.
 

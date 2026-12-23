@@ -142,6 +142,7 @@ pub const OPS: &[Op] = &[
     op("WorkspaceService/DeleteWorkspace", "workspace delete", WORKSPACE),
     op("WorkspaceService/GetWorkspaceCost", "cost workspace", WORKSPACE),
     op("WorkspaceService/ListWorkspaceCosts", "cost month", &["month"]),
+    op("WorkspaceService/ListAuditLog", "audit-log list", NONE),
 
     op("SandboxService/ListSandboxes", "sandbox list", NONE),
     op("SandboxService/GetSandbox", "sandbox get", SANDBOX),
@@ -198,6 +199,7 @@ pub fn group_help(path: &str) -> &'static str {
         "storage key" => "Access keys",
         "workspace" => "Workspaces",
         "cost" => "What Workspaces cost",
+        "audit-log" => "Who did what to your Servers and Sandboxes, and when",
         "sandbox" => {
             "Sandboxes: create, pause and delete them, run commands, work with files and connect with SSH"
         }

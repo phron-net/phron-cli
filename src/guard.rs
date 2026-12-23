@@ -30,6 +30,7 @@ const REPLACES: &[(&str, &str, &str)] = &[
 /// The operations that answer a list in pages: the list's name and the largest page.
 const PAGED: &[(&str, &str, u32)] = &[
     ("WorkspaceService/ListWorkspaceCosts", "workspaces", 1000),
+    ("WorkspaceService/ListAuditLog", "entries", 200),
     ("SandboxService/ListSandboxes", "sandboxes", 200),
     ("SandboxService/ListSandboxTemplates", "templates", 200),
     (

@@ -150,6 +150,109 @@ async fn with_yes_it_runs_on_the_server_the_name_stands_for() {
 }
 
 #[tokio::test]
+async fn the_only_copy_of_a_disk_is_deleted_only_when_that_is_said() {
+    let (server, api) = server().await;
+    let delete = "/zonhoren.phron.v1.ServerService/DeleteServerDiskBackup";
+    let refusal =
+        json!({"code": "failed_precondition", "message": "this is the only copy of the disk"});
+    Mock::given(method("POST"))
+        .and(path(delete))
+        .and(body_json(json!({"serverId": ID, "diskBackupId": "b1"})))
+        .respond_with(ResponseTemplate::new(400).set_body_json(refusal))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(delete))
+        .and(body_json(
+            json!({"serverId": ID, "diskBackupId": "b1", "discardOnlyCopy": true}),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let line = ["server", "backup", "delete", ID, "b1"];
+
+    // --yes answers the question every delete asks, and nothing more: the API's refusal is printed.
+    let (code, out) = run(&api, &[&line[..], &["--yes"]].concat()).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("failed_precondition"), "{out}");
+    assert!(out.contains("this is the only copy of the disk"), "{out}");
+
+    // The flag alone does not answer that question.
+    let (code, out) = run(&api, &[&line[..], &["--discard-only-copy"]].concat()).await;
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(calls(&server).await.len(), 1);
+
+    let both = ["--discard-only-copy", "--yes"];
+    let (code, out) = run(&api, &[&line[..], &both].concat()).await;
+    assert_eq!(code, 0, "{out}");
+}
+
+#[tokio::test]
+async fn a_backup_list_marks_the_only_copy_of_a_disk() {
+    let (server, api) = server().await;
+    let backup = |only: bool| {
+        let mut backup = json!({"id": ID, "name": "Before restore", "state": "SERVER_DISK_BACKUP_STATE_READY",
+            "kind": "SERVER_DISK_BACKUP_KIND_PRE_RESTORE", "serverId": ID, "diskGib": 40,
+            "createdAt": "2026-01-02T03:04:05Z", "expiresAt": "2026-01-09T03:04:05Z"});
+        if only {
+            backup["onlyCopyOfDisk"] = json!(true);
+        }
+        json!({"diskBackups": [backup]})
+    };
+    let rpc = "/zonhoren.phron.v1.ServerService/ListServerDiskBackups";
+    for only in [true, false] {
+        Mock::given(method("POST"))
+            .and(path(rpc))
+            .respond_with(ResponseTemplate::new(200).set_body_json(backup(only)))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+    }
+    // A table too wide for the terminal loses columns, never this one.
+    let (code, shown) = run_as(&api, &["server", "backup", "list", ID], "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("ONLY COPY OF DISK"), "{shown}");
+    assert!(shown.contains("yes"), "{shown}");
+    let (code, shown) = run_as(&api, &["server", "backup", "list", ID], "human").await;
+    assert_eq!(code, 0, "{shown}");
+    assert!(!shown.contains("ONLY COPY"), "{shown}");
+}
+
+#[tokio::test]
+async fn the_audit_log_is_read_page_by_page() {
+    let (server, api) = server().await;
+    let rpc = "/zonhoren.phron.v1.WorkspaceService/ListAuditLog";
+    let entry = |action: &str| json!({"id": ID, "action": action});
+    Mock::given(method("POST"))
+        .and(path(rpc))
+        .and(body_json(json!({"pageSize": 200})))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"entries": [entry("server.create")], "nextPageToken": "p2"})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(rpc))
+        .and(body_json(json!({"pageSize": 200, "pageToken": "p2"})))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"entries": [entry("server.stop")]})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (code, out) = run(&api, &["audit-log", "list"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("server.create") && out.contains("server.stop"),
+        "{out}"
+    );
+}
+
+#[tokio::test]
 async fn a_dry_run_shows_the_request_and_sends_nothing() {
     let (server, api) = server().await;
     let (code, out) = run(&api, &["server", "delete", "web", "--dry-run"]).await;

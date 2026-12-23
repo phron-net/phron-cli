@@ -373,6 +373,8 @@ impl<'a> Types<'a> {
                             | "access_token"
                             | "stable_name_token"
                             | "text"
+                            // Deleting such a copy loses the disk.
+                            | "only_copy_of_disk"
                     ));
                 if matches!(
                     described.kind,
