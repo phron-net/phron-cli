@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- Built on `github.com/phron-net/api` v0.121.0.
+- Built on `github.com/phron-net/api` v0.122.0.
 - `server backup delete` takes `--discard-only-copy`, needed to delete the only copy of a Server's disk (after a restore that did not succeed). The data on that disk is then lost for good; `--yes` alone does not do it. `server backup list` marks such a copy.
 - New `phron audit-log list`: who did what to your Servers and Sandboxes, and when, newest first.
 - `sandbox quota` also answers the rates of a running Sandbox and your Organization's limit in each Location.
 - Help of the Sandbox commands says when a resumed or forked Sandbox can have its files only, and what a new egress policy, a stable name after a delete and `costSoFar` do.
 - The help of `sandbox scp` says to send a folder of many small files as one archive, with the command.
+- Help says what is billed: a deleted Sandbox's running time and kept state stop being billed at the delete, and a "Before restore" disk backup is billed only if its restore succeeded.
 
 ## 0.9.1
 
