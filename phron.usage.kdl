@@ -1491,6 +1491,10 @@ An open connection counts as use: a Sandbox with a forgotten session keeps runni
 phron sandbox scp [scp options] [[user@]ID:]path ... [[user@]ID:]path
 
 Runs your system's scp over the API. An operand in the Sandbox is written [user@]ID:path. What `phron sandbox ssh --help` says about the host key, logins and billing holds here too.
+
+For a folder of many small files, send one archive instead: scp waits for the Sandbox's reply several times for each file. This copies the folder notes into the Sandbox's home folder:
+
+  tar -cz notes | phron sandbox ssh ID 'tar -xz'
 """#
         arg <ARGS> help="Options of scp, then the sources and the target" double_dash=automatic
     }

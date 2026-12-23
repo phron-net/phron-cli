@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The help of `sandbox scp` says to send a folder of many small files as one archive, with the command.
+
 ## 0.9.1
 
 - Built on `github.com/phron-net/api` v0.111.0: a paused Sandbox whose resume could not run says so.
