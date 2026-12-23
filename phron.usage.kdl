@@ -1333,8 +1333,9 @@ ALREADY_EXISTS.
     }
     cmd delete help="Deletes a Sandbox and its state, for good" {
         long_help #"""
-Deletes a Sandbox and its state, for good. Billing for it stops
-when it is gone. The response carries the Sandbox in state DELETING; deleting
+Deletes a Sandbox and its state, for good. Billing for its
+running time and its kept state stops at the delete; the data it sends to
+the internet is still billed. The response carries the Sandbox in state DELETING; deleting
 a Sandbox that is already DELETING or DELETED answers the Sandbox as it is, so
 the call is idempotent. A quarantined Sandbox is read-only to its customer, so
 its delete is FAILED_PRECONDITION until Phron releases it.
@@ -1610,7 +1611,8 @@ of the disk as it is now is taken and waited for (a ServerDiskBackup of kind
 PRE_RESTORE: outside the on-demand cap, kept seven days; minutes, by disk
 size), so a restore can be undone; the Server runs while that is taken. If
 the copy cannot be taken the restore does not go on and the Server is left
-as it was. Then the Server is stopped while its disk is replaced and started
+as it was. The copy is billed by its size once the restore has succeeded;
+the copy of a restore that fails is never billed. Then the Server is stopped while its disk is replaced and started
 again afterwards if it was running. The Server reads PROVISIONING for the
 whole of it. The disk is replaced, not kept: a restore that fails leaves the
 Server stopped with no usable disk, and the customer asks again (the copy is
