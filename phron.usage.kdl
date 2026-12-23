@@ -18,6 +18,7 @@ Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wr
     version           Print the version
 
   Resources:
+    audit-log         Who did what to your Servers and Sandboxes, and when
     commitment-order  Commitment orders
     cost              What Workspaces cost
     custom-os         Custom operating systems
@@ -96,6 +97,34 @@ cmd search help="Search commands and guides by keyword" {
         arg <PATH>
     }
     arg <QUERY> help="Keyword(s) to search for"
+}
+cmd audit-log help="Who did what to your Servers and Sandboxes, and when" {
+    cmd list help="Lists who did what to your Servers and Sandboxes, and when, newest first" {
+        long_help #"""
+Lists who did what to your Servers and Sandboxes, and when, newest first.
+You see the Workspaces your Role covers. NOT_FOUND for a Workspace that is
+not yours; INVALID_ARGUMENT for an unknown resource_type, a page_size over
+200 or a page_token not from this call.
+"""#
+        flag "--workspace-id --workspace" help="Only this Workspace's entries. Empty is every Workspace you can see." {
+            arg <workspace-id>
+        }
+        flag --resource-type help="Only entries about \"server\" or \"sandbox\" resources. Empty is all of them." {
+            arg <resource-type>
+        }
+        flag --resource-id help="Only entries about this Server or Sandbox." {
+            arg <resource-id>
+        }
+        flag --page-size help="How many entries to return, 1 to 200. 0 is 50." {
+            arg <page-size>
+        }
+        flag --page-token help="next_page_token of the previous call, with the same filters." {
+            arg <page-token>
+        }
+        flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+            arg <dry-run>
+        }
+    }
 }
 cmd commitment-order help="Commitment orders" {
     cmd get help="Reads one commitment order, by its id or the newest order of a Server" {
@@ -1248,10 +1277,10 @@ fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
         }
         arg <NAME> help="The customer's name for the Sandbox, 1 to 63 characters."
     }
-    cmd pause help="Pauses a running Sandbox with its memory, processes and files kept" {
+    cmd pause help="Pauses a running Sandbox, normally with its memory, processes and files kept (see ResumeSandbox)" {
         long_help #"""
-Pauses a running Sandbox with its memory, processes and files
-kept. Connections to it end: a command, a terminal, an SSH session, a
+Pauses a running Sandbox, normally with its memory, processes and
+files kept (see ResumeSandbox). Connections to it end: a command, a terminal, an SSH session, a
 WebSocket or an event stream on a preview URL. It is billed for its kept state
 only, from the moment it is PAUSED. Idempotent for a Sandbox that is already
 PAUSED. FAILED_PRECONDITION while it is creating, deleting, quarantined or
@@ -1259,10 +1288,11 @@ deleted.
 """#
         arg <SANDBOX_ID> help=""
     }
-    cmd resume help="Resumes a paused Sandbox with its memory, processes and files as they were" {
+    cmd resume help="Resumes a paused Sandbox, normally with its memory, processes and files as they were" {
         long_help #"""
-Resumes a paused Sandbox with its memory, processes and files as
-they were. A request to one of its URLs resumes it too, when its state allows
+Resumes a paused Sandbox, normally with its memory, processes and
+files as they were. After an upgrade on Phron's side, a paused Sandbox can come
+back with its files only: start your programs again. A request to one of its URLs resumes it too, when its state allows
 (see the URLs above). The size is fixed at creation, because the kept memory
 belongs to it.
 
@@ -1276,10 +1306,11 @@ reason LOCATION_FULL. Idempotent for a Sandbox that is RUNNING.
 """#
         arg <SANDBOX_ID> help=""
     }
-    cmd fork help="Copies a Sandbox into count new Sandboxes, from 1 to 20, that each continue from the source's memory, processes and files" {
+    cmd fork help="Copies a Sandbox into count new Sandboxes, from 1 to 20, that each normally continue from the source's memory, processes and files; after an upgrade on Phron's side a copy can start with the files only" {
         long_help #"""
 Copies a Sandbox into count new Sandboxes, from 1 to 20, that each
-continue from the source's memory, processes and files. The source is paused
+normally continue from the source's memory, processes and files; after an
+upgrade on Phron's side a copy can start with the files only. The source is paused
 for the copy and resumed afterwards if it was running. Every copy is a Sandbox
 of its own, with its own id, URLs and bill. A copy starts with the source's
 version, size, timeouts, egress policy and port settings. It has no
@@ -1429,9 +1460,10 @@ measured yet: network_measured is false on every point.
 Gives a Sandbox its stable name, and sets how a request to
 that name is checked: BEARER_TOKEN (the name's own token) or API_KEY (a Phron API
 Key of the Organization, with a Role that may act on the Workspace). The name is
-set once: a different name later is FAILED_PRECONDITION, and a name that another
-Sandbox holds, or that a deleted Sandbox held, is ALREADY_EXISTS. The auth can
-change at any time. The name is 3 to 40 characters, lowercase letters, digits
+set once: a different name later is FAILED_PRECONDITION. A name that another
+Sandbox holds is ALREADY_EXISTS. After a Sandbox is deleted, only a Sandbox of
+the same Workspace can take its name, and the name then has a new token; for
+anyone else it stays ALREADY_EXISTS. The auth can change at any time. The name is 3 to 40 characters, lowercase letters, digits
 and single hyphens, starting with a letter and ending with a letter or a digit.
 The agent server answers on port 8080 at the name's address; the other ports
 are set with SetSandboxPortAccess.
@@ -1445,11 +1477,12 @@ are set with SetSandboxPortAccess.
         arg <SANDBOX_ID> help=""
         arg <NAME> help="The name. Set once; see SetSandboxStableName."
     }
-    cmd egress help="Replaces a Sandbox's egress policy as a whole, and applies it to the running Sandbox at once" {
+    cmd egress help="Replaces a Sandbox's egress policy as a whole" {
         long_help #"""
-Replaces a Sandbox's egress policy as a whole, and
-applies it to the running Sandbox at once. It is INVALID_ARGUMENT for a rule
-that does not parse, for more than 100 rules, and the message names the rule.
+Replaces a Sandbox's egress policy as a whole. It
+applies at once to the running Sandbox's new connections; a connection that is
+already open can stay open. It is INVALID_ARGUMENT for a rule that does not
+parse, for more than 100 rules, and the message names the rule.
 """#
         flag --default help="What a connection no rule matches does" required=#true {
             arg <default> {
@@ -1554,8 +1587,11 @@ running or stopped, or its Workspace has no credit left.
             long_help #"""
 Deletes an on-demand disk backup or a "Before
 restore" copy. FAILED_PRECONDITION for a scheduled disk backup: those expire
-by themselves. Idempotent.
+by themselves. FAILED_PRECONDITION too for the only copy of a Server's disk
+(ServerDiskBackup.only_copy_of_disk) unless discard_only_copy is set.
+Idempotent.
 """#
+            flag --discard-only-copy help="Delete the disk backup even if it is the only copy of the Server's disk (ServerDiskBackup.only_copy_of_disk). The data on that disk is then lost for good. Without it such a delete is refused with FAILED_PRECONDITION. For any other disk backup it changes nothing, so it can always be sent. It lifts no other refusal."
             flag --yes help="Do it without asking"
             arg <SERVER_ID> help=""
             arg <DISK_BACKUP_ID> help="The id of a ServerDiskBackup whose kind is ON_DEMAND or PRE_RESTORE."
