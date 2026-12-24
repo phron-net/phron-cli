@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- Built on `github.com/phron-net/api` v0.126.0.
+- `sandbox resume --start-fresh` starts a Sandbox whose files Phron could not bring back again, as it was when you created it. Without the flag such a Sandbox is not started.
+- `server backup list` leaves out the expiry of the only copy of a Server's disk: it does not expire while it is that.
+
 ## 0.12.0
 
 - Built on `github.com/phron-net/api` v0.124.0.
