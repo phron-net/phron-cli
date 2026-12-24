@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- Built on `github.com/phron-net/api` v0.124.0.
+- `server get` shows `diskMissing` and `failedRestore`: whether the Server's disk is missing, and why and when its last restore did not succeed, with the disk backup that holds the disk as it was.
+
 ## 0.11.0
 
 - Built on `github.com/phron-net/api` v0.123.0.
