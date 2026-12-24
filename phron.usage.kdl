@@ -1222,11 +1222,11 @@ next_page_token continues the list until it is empty.
         }
         arg <SANDBOX_ID> help=""
     }
-    cmd create help="Starts a Sandbox from a Sandbox Template in a Location" {
+    cmd create help="Starts a Sandbox from a Sandbox Template in a Location, Phron's default one unless the request names another" {
         long_help #"""
-Starts a Sandbox from a Sandbox Template in a Location. It
-returns the Sandbox in state CREATING; it is RUNNING once it accepts commands.
-It starts from the template's newest PUBLISHED version unless template_version
+Starts a Sandbox from a Sandbox Template in a Location, Phron's
+default one unless the request names another. It returns the Sandbox in state
+CREATING; it is RUNNING once it accepts commands. It starts from the template's newest PUBLISHED version unless template_version
 names another. Its idle timeout, lifetime and paused retention are the
 defaults named on their fields unless the request sets them, and each value the
 request sets is checked as SetSandboxTimeouts checks it. A Sandbox starts with
