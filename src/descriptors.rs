@@ -375,6 +375,8 @@ impl<'a> Types<'a> {
                             | "text"
                             // Deleting such a copy loses the disk.
                             | "only_copy_of_disk"
+                            // Such a copy cannot be restored.
+                            | "damaged"
                     ));
                 if matches!(
                     described.kind,

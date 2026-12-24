@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+
+- Built on `github.com/phron-net/api` v0.131.0.
+- `server backup list` shows `damaged` for a disk backup whose data was found damaged. Restoring from it, or making a Server or a Custom Operating System from it, is refused.
+- `sandbox list` leaves out Sandboxes that are being deleted or are deleted, unless you pass `--include-deleted`; they no longer count against your quota.
+- `sandbox quota` also answers the rate of a running Sandbox's disk and the outbound traffic that is free each month.
+
 ## 0.13.0
 
 - Built on `github.com/phron-net/api` v0.126.0.
