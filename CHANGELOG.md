@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `sandbox resume --start-fresh` starts a Sandbox whose files Phron could not bring back again from its template. Without the flag such a Sandbox is not started.
+- `sandbox resume --start-fresh` starts a Sandbox whose files Phron could not bring back again, as it was when you created it. Without the flag such a Sandbox is not started.
 
 ## 0.11.0
 
