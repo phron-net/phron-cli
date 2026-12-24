@@ -105,7 +105,7 @@ A Sandbox is an isolated Linux environment that starts from a Sandbox Template, 
 
 ```sh
 phron sandbox template list
-phron sandbox create agent-1 --template <template id> --location <location id>
+phron sandbox create agent-1 --template <template id>
 phron sandbox pause "$ID"
 phron sandbox resume "$ID"
 phron sandbox egress "$ID" --default deny --rule allow=api.example.com,443

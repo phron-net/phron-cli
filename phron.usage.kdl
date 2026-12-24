@@ -1245,7 +1245,7 @@ fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
         flag --template help="The Sandbox Template to start from (its id). Required. A ready template of Phron, or one of the Workspace's own. INVALID_ARGUMENT when it is not readable by the Workspace." required=#true {
             arg <template>
         }
-        flag --location help="The Location (Location.id) to run in. Required, for good." required=#true {
+        flag --location help="The Location (Location.id) to run in. Required, for good." {
             arg <location>
         }
         flag "--workspace-id --workspace" help="The Workspace (its id) the new Sandbox belongs to, for good. Empty means the Organization's default Workspace. A Workspace of another Organization answers NOT_FOUND." {

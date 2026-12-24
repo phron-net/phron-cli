@@ -988,6 +988,19 @@ async fn sandbox_flags_become_the_apis_request() {
 }
 
 #[tokio::test]
+async fn a_sandbox_create_without_a_location_sends_none() {
+    let (server, api) = server().await;
+    answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;
+
+    let (code, out) = run(&api, &["sandbox", "create", "agent-1", "--template", ID]).await;
+    assert_eq!(code, 0, "{out}");
+
+    let create = &sent(&server, "CreateSandbox").await[0];
+    assert_eq!(create["templateId"], ID);
+    assert!(create.get("location").is_none(), "{create}");
+}
+
+#[tokio::test]
 async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
     let (server, api) = server().await;
     for words in [

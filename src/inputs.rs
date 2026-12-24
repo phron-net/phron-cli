@@ -53,9 +53,7 @@ pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
 pub fn required(rpc: &str, field: &str) -> bool {
     matches!(
         (rpc, field),
-        (CREATE, "template_id" | "location")
-            | (SECRET, "header_name" | "domains")
-            | (STABLE_NAME, "auth")
+        (CREATE, "template_id") | (SECRET, "header_name" | "domains") | (STABLE_NAME, "auth")
     )
 }
 
