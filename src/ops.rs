@@ -160,6 +160,7 @@ pub const OPS: &[Op] = &[
     op("SandboxService/GetSandboxMetrics", "sandbox metrics", SANDBOX),
     op("SandboxService/SetSandboxStableName", "sandbox stable-name", &["sandbox_id", "name"]),
     op("SandboxService/SetSandboxEgressPolicy", "sandbox egress", SANDBOX),
+    op("SandboxService/SetSandboxFileSystems", "sandbox file-systems", SANDBOX),
     op("SandboxService/ListWorkspaceSecrets", "sandbox secret list", NONE),
     op("SandboxService/CreateWorkspaceSecret", "sandbox secret create", NAME),
     op("SandboxService/DeleteWorkspaceSecret", "sandbox secret delete", &["secret_id"]),

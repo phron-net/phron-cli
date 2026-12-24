@@ -14,6 +14,7 @@ const CREATE: &str = "SandboxService/CreateSandbox";
 const FORK: &str = "SandboxService/ForkSandbox";
 const TIMEOUTS: &str = "SandboxService/SetSandboxTimeouts";
 const EGRESS: &str = "SandboxService/SetSandboxEgressPolicy";
+const FILE_SYSTEMS: &str = "SandboxService/SetSandboxFileSystems";
 const PORT_ACCESS: &str = "SandboxService/SetSandboxPortAccess";
 const STABLE_NAME: &str = "SandboxService/SetSandboxStableName";
 const METRICS: &str = "SandboxService/GetSandboxMetrics";
@@ -30,6 +31,9 @@ const DOCKERFILE_BYTES: usize = 64 * 1024;
 pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
     if rpc == CREATE && field == "template_id" {
         return Some("template");
+    }
+    if rpc == FORK && field == "read_only_file_system_ids" {
+        return Some("read-only-file-system");
     }
     if rpc == SECRET {
         return match field {
@@ -60,8 +64,9 @@ pub fn required(rpc: &str, field: &str) -> bool {
 /// The request fields that have no flag of their own: [`args`] types them.
 pub fn replaced(rpc: &str) -> &'static [&'static str] {
     match rpc {
-        CREATE => &["size"],
+        CREATE => &["size", "file_systems"],
         EGRESS => &["policy"],
+        FILE_SYSTEMS => &["file_systems"],
         SECRET => &["value"],
         TEMPLATE_CREATE => &["settings", "image"],
         TEMPLATE_BUILD => &["settings", "dockerfile"],
@@ -118,6 +123,16 @@ fn registry() -> [Arg; 2] {
     ]
 }
 
+/// One File System of a Sandbox, typed once for each.
+fn file_system() -> Arg {
+    flag(
+        "file-system",
+        "ID:PATH[:ro]",
+        "A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4",
+    )
+    .action(ArgAction::Append)
+}
+
 /// What a new template takes besides its source.
 fn template_settings() -> Vec<Arg> {
     vec![
@@ -147,6 +162,7 @@ fn template_settings() -> Vec<Arg> {
             ["allow", "deny"],
             "What outgoing connections of those Sandboxes do by default; allow when left out",
         ),
+        file_system(),
     ]
 }
 
@@ -166,6 +182,15 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 "Memory in GiB; with --vcpus, instead of the template's size",
             )
             .requires("vcpus"),
+            file_system().conflicts_with("field_without_file_systems"),
+        ],
+        FILE_SYSTEMS => vec![
+            file_system(),
+            Arg::new("detach-all")
+                .long("detach-all")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("file-system")
+                .help("Detach every File System; no file in them is deleted"),
         ],
         EGRESS => vec![
             choice(
@@ -237,6 +262,22 @@ pub fn complete(
             if args.contains_key("vcpus") {
                 request.insert("size".to_string(), size(args));
             }
+            if let Some(list) = file_systems(args)? {
+                request.insert("fileSystems".to_string(), list);
+            }
+        }
+        // The list given replaces the whole one, so a command without one must say that it detaches.
+        FILE_SYSTEMS => {
+            let detach = args.get("detach-all").and_then(Value::as_bool) == Some(true);
+            match file_systems(args)? {
+                Some(list) => request.insert("fileSystems".to_string(), list),
+                None if detach => request.insert("fileSystems".to_string(), json!([])),
+                None => {
+                    return Err(usage(
+                        "give the whole new list with --file-system, or --detach-all",
+                    ));
+                }
+            };
         }
         FORK => {
             let count = request.entry("count").or_insert_with(|| json!(1));
@@ -299,11 +340,11 @@ pub fn complete(
             request.insert("value".to_string(), Value::String(secret_file(path)?));
         }
         TEMPLATE_CREATE => {
-            request.insert("settings".to_string(), settings(args));
+            request.insert("settings".to_string(), settings(args)?);
             request.insert("image".to_string(), image_source(args)?);
         }
         TEMPLATE_BUILD => {
-            request.insert("settings".to_string(), settings(args));
+            request.insert("settings".to_string(), settings(args)?);
             request.insert("dockerfile".to_string(), dockerfile_source(args)?);
         }
         TEMPLATE_PUBLISH => {
@@ -335,7 +376,42 @@ fn size(args: &Map<String, Value>) -> Value {
     json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") })
 }
 
-fn settings(args: &Map<String, Value>) -> Value {
+/// Every `--file-system`, or `None` when there is none.
+fn file_systems(args: &Map<String, Value>) -> cli_engine::Result<Option<Value>> {
+    let typed = match args.get("file-system") {
+        Some(Value::Array(typed)) => typed.clone(),
+        Some(one) => vec![one.clone()],
+        None => return Ok(None),
+    };
+    typed
+        .iter()
+        .filter_map(Value::as_str)
+        .map(attachment)
+        .collect::<cli_engine::Result<Vec<_>>>()
+        .map(|list| Some(Value::Array(list)))
+}
+
+/// One `--file-system`, `ID:PATH[:ro|:rw]`. A path holds no colon. The API checks the ID and the path.
+fn attachment(typed: &str) -> cli_engine::Result<Value> {
+    let bad = || {
+        usage(format!(
+            "--file-system is ID:PATH, with :ro to refuse writes, not {typed:?}"
+        ))
+    };
+    let (id, rest) = typed.split_once(':').ok_or_else(bad)?;
+    let (path, access) = match rest.split_once(':') {
+        None => (rest, "SANDBOX_FILE_SYSTEM_ACCESS_READ_WRITE"),
+        Some((path, "rw")) => (path, "SANDBOX_FILE_SYSTEM_ACCESS_READ_WRITE"),
+        Some((path, "ro")) => (path, "SANDBOX_FILE_SYSTEM_ACCESS_READ_ONLY"),
+        Some(_) => return Err(bad()),
+    };
+    if id.is_empty() || path.is_empty() {
+        return Err(bad());
+    }
+    Ok(json!({ "fileSystemId": id, "path": path, "access": access }))
+}
+
+fn settings(args: &Map<String, Value>) -> cli_engine::Result<Value> {
     let class = match given(args, "class") {
         Some("computer") => "SANDBOX_CLASS_COMPUTER",
         _ => "SANDBOX_CLASS_CODE",
@@ -348,7 +424,10 @@ fn settings(args: &Map<String, Value>) -> Value {
     if let Some(action) = given(args, "egress") {
         settings["defaultEgressPolicy"] = json!({ "defaultAction": egress_action(action) });
     }
-    settings
+    if let Some(list) = file_systems(args)? {
+        settings["fileSystems"] = list;
+    }
+    Ok(settings)
 }
 
 fn egress_action(word: &str) -> &'static str {
@@ -477,6 +556,32 @@ mod tests {
             "allow=a.example,65536",
         ] {
             assert!(egress_rule(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_file_system_names_an_id_a_path_and_maybe_that_it_is_read_only() {
+        assert_eq!(
+            attachment("fs-1:/data").unwrap(),
+            json!({"fileSystemId": "fs-1", "path": "/data", "access": "SANDBOX_FILE_SYSTEM_ACCESS_READ_WRITE"})
+        );
+        assert_eq!(
+            attachment("fs-1:/data:ro").unwrap()["access"],
+            "SANDBOX_FILE_SYSTEM_ACCESS_READ_ONLY"
+        );
+        assert_eq!(
+            attachment("fs-1:/data:rw").unwrap()["access"],
+            "SANDBOX_FILE_SYSTEM_ACCESS_READ_WRITE"
+        );
+        for bad in [
+            "",
+            "fs-1",
+            ":/data",
+            "fs-1:",
+            "fs-1:/data:x",
+            "fs-1:/a:b:ro",
+        ] {
+            assert!(attachment(bad).is_err(), "{bad}");
         }
     }
 

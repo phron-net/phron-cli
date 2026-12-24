@@ -988,6 +988,76 @@ async fn sandbox_flags_become_the_apis_request() {
 }
 
 #[tokio::test]
+async fn file_systems_are_typed_once_each() {
+    let (server, api) = server().await;
+    for method in [
+        "CreateSandbox",
+        "ForkSandbox",
+        "SetSandboxFileSystems",
+        "CreateSandboxTemplate",
+    ] {
+        answer(&server, &format!("SandboxService/{method}"), 200, json!({})).await;
+    }
+    for words in [
+        format!(
+            "sandbox create agent-1 --template {ID} --file-system a:/data --file-system b:/ref:ro"
+        ),
+        format!("sandbox fork {ID} --read-only-file-system a --read-only-file-system b"),
+        format!("sandbox file-systems {ID} --file-system a:/data:ro"),
+        format!("sandbox file-systems {ID} --detach-all"),
+        "sandbox template create agent --image r.example/a:1 --vcpus 1 --memory-gib 1 --file-system a:/data"
+            .to_string(),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 0, "{words}: {out}");
+    }
+    let rw = "SANDBOX_FILE_SYSTEM_ACCESS_READ_WRITE";
+    let ro = "SANDBOX_FILE_SYSTEM_ACCESS_READ_ONLY";
+    assert_eq!(
+        sent(&server, "CreateSandbox").await[0]["fileSystems"],
+        json!([
+            {"fileSystemId": "a", "path": "/data", "access": rw},
+            {"fileSystemId": "b", "path": "/ref", "access": ro},
+        ])
+    );
+    assert_eq!(
+        sent(&server, "ForkSandbox").await[0]["readOnlyFileSystemIds"],
+        json!(["a", "b"])
+    );
+    let set = sent(&server, "SetSandboxFileSystems").await;
+    assert_eq!(
+        set[0]["fileSystems"],
+        json!([{"fileSystemId": "a", "path": "/data", "access": ro}])
+    );
+    assert_eq!(set[1], json!({"sandboxId": ID, "fileSystems": []}));
+    assert_eq!(
+        sent(&server, "CreateSandboxTemplate").await[0]["settings"]["fileSystems"],
+        json!([{"fileSystemId": "a", "path": "/data", "access": rw}])
+    );
+
+    // Nothing named is not "detach everything".
+    let (code, _) = run(&api, &["sandbox", "file-systems", ID]).await;
+    assert_eq!(code, 2);
+    let (code, _) = run(
+        &api,
+        &[
+            "sandbox",
+            "create",
+            "a",
+            "--template",
+            ID,
+            "--file-system",
+            "a:/data",
+            "--without-file-systems",
+        ],
+    )
+    .await;
+    assert_eq!(code, 2);
+    assert_eq!(sent(&server, "SetSandboxFileSystems").await.len(), 2);
+}
+
+#[tokio::test]
 async fn a_sandbox_create_without_a_location_sends_none() {
     let (server, api) = server().await;
     answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;

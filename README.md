@@ -113,6 +113,13 @@ phron sandbox metrics "$ID" --since 24h
 phron sandbox delete "$ID" --yes
 ```
 
+A Sandbox can use your File Systems, so that several Sandboxes work on the same files:
+
+```sh
+phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared"
+phron sandbox file-systems "$ID" --file-system "$FS:/shared:ro"   # a paused Sandbox
+```
+
 A secret's value and a registry password are read from a file (`-` is standard input), never from the command line:
 
 ```sh
