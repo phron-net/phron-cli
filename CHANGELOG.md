@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `sandbox resume --start-fresh` starts a Sandbox whose files Phron could not bring back again from its template. Without the flag such a Sandbox is not started.
+
 ## 0.11.0
 
 - Built on `github.com/phron-net/api` v0.123.0.
