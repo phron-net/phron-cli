@@ -1199,9 +1199,10 @@ PERMISSION_DENIED for a ready template.
         long_help #"""
 Lists the Organization's Sandboxes, newest first, one page at a
 time: page_size Sandboxes at most (50 when unset, 200 at most), and
-next_page_token continues the list until it is empty.
+next_page_token continues the list until it is empty. Sandboxes in state
+DELETING or DELETED are listed only with include_deleted.
 """#
-        flag --include-deleted help="Include Sandboxes in state DELETED. Off by default."
+        flag --include-deleted help="Include Sandboxes in state DELETING or DELETED. Off by default."
         flag "--workspace-id --workspace" help="Only this Workspace's Sandboxes; empty means every Workspace of the Organization. A Workspace of another Organization answers NOT_FOUND." {
             arg <workspace-id>
         }
@@ -1338,7 +1339,9 @@ Deletes a Sandbox and its state, for good. Billing for its
 running time and its kept state stops at the delete; the data it sends to
 the internet is still billed. The response carries the Sandbox in state DELETING; deleting
 a Sandbox that is already DELETING or DELETED answers the Sandbox as it is, so
-the call is idempotent. A quarantined Sandbox is read-only to its customer, so
+the call is idempotent. From the delete on, the Sandbox is no longer listed
+(see ListSandboxes) and no longer counts against a quota; its name stays
+taken until it is DELETED. A quarantined Sandbox is read-only to its customer, so
 its delete is FAILED_PRECONDITION until Phron releases it.
 """#
         flag --yes help="Do it without asking"
@@ -1926,7 +1929,8 @@ Servers it stopped for the balance once credit returns). A stopped Standard
 or Lite Server gave up its vCPUs and memory, so a start needs room for them
 again: RESOURCE_EXHAUSTED when there is none right now, with the Server
 untouched and still stopped. Try again shortly, or resize it to a smaller
-size first.
+size first. While maintenance is under way where the Server runs, the start
+is accepted and happens by itself (Server.start_wait).
 """#
         arg <SERVER_ID> help=""
     }
