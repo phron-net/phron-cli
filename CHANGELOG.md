@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
+- Built on `github.com/phron-net/api` v0.123.0.
 - `sandbox create` no longer needs `--location`: without it the Sandbox runs in Falkenstein, and the answer names the Location.
 
 ## 0.10.0
