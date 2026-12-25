@@ -1,11 +1,32 @@
 # Changelog
 
-## 0.16.0
+## 0.18.0
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - A Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
 - `sandbox get` shows the attached File Systems, and the File System that kept the last resume from running.
+- `filesystem delete` is refused while a Sandbox has the File System attached, a paused one included.
+- A Sandbox with a File System starts from the template's disk without its saved memory, so the start takes longer.
+
+## 0.17.1
+
+- The changes of 0.16.0 and 0.17.0, which were not published. Both macOS binaries are built in one release job.
+
+## 0.17.0
+
+Not published: its build for macOS got no runner. Its changes are in 0.17.1.
+
+- Built on `github.com/phron-net/api` v0.144.0.
+- `server get` shows `resize_given_up_at`: when the last resize did not complete and the Server went on with the size it had before.
+
+## 0.16.0
+
+Not published: its build for macOS got no runner. Its changes are in 0.17.0.
+
+- Built on `github.com/phron-net/api` v0.143.0.
+- `server backup create` sends a `request_id`, so a call sent twice takes one disk backup, not two billed ones. `--request-id` sets it, to repeat a call that got no answer.
+- `storage availability --dedicated-hive-id` lists the block sizes that can be added to one dedicated storage.
 
 ## 0.15.1
 
