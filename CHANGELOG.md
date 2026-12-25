@@ -1,6 +1,12 @@
 # Changelog
 
+## 0.17.1
+
+- The changes of 0.16.0 and 0.17.0, which were not published. Both macOS binaries are built in one release job.
+
 ## 0.17.0
+
+Not published: its build for macOS got no runner. Its changes are in 0.17.1.
 
 - Built on `github.com/phron-net/api` v0.144.0.
 - `server get` shows `resize_given_up_at`: when the last resize did not complete and the Server went on with the size it had before.
