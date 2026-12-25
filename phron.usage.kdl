@@ -1252,6 +1252,8 @@ the balance is not positive, when the Organization's account setup is not
 complete, or when the Workspace is suspended (the message says which), and
 when the template has no PUBLISHED version yet.
 
+UNAVAILABLE while nothing can start in the Location for a few minutes: try again, or name another Location.
+
 A retry with the same request_id, Workspace and fields returns the Sandbox the
 first attempt made, and creates nothing new. The same request_id with other
 fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
@@ -1312,7 +1314,8 @@ belongs to it.
 
 RESOURCE_EXHAUSTED when the Location has no room for the Sandbox, or when the
 Workspace's quota would be passed, and the message names which. The Sandbox stays
-paused. FAILED_PRECONDITION while the balance is not positive (the message says to
+paused. UNAVAILABLE while nothing can start in the Location for a few minutes:
+try again. FAILED_PRECONDITION while the balance is not positive (the message says to
 add credit), and while the Sandbox is quarantined or deleted. INVALID_ARGUMENT
 when its idle timeout is outside the range SetSandboxTimeouts allows. When the room
 is taken between this answer and the start, the Sandbox stays PAUSED with the
@@ -1333,7 +1336,8 @@ stable name, because names are unique: SetSandboxStableName gives a copy one.
 
 The copies are admitted against the Workspace's quota together: if they do not
 all fit, none is created, and the call is RESOURCE_EXHAUSTED with the quota
-named. FAILED_PRECONDITION while the source is creating, deleting, quarantined
+named. UNAVAILABLE while nothing can start in the Location for a few minutes:
+try again. FAILED_PRECONDITION while the source is creating, deleting, quarantined
 or deleted. A repeat with the same request_id, source and count returns the
 same Sandboxes; the same request_id with another source or count is
 ALREADY_EXISTS.
@@ -1500,10 +1504,12 @@ are set with SetSandboxPortAccess.
     }
     cmd egress help="Replaces a Sandbox's egress policy as a whole" {
         long_help #"""
-Replaces a Sandbox's egress policy as a whole. It
-applies at once to the running Sandbox's new connections; a connection that is
-already open can stay open. It is INVALID_ARGUMENT for a rule that does not
-parse, for more than 100 rules, and the message names the rule.
+Replaces a Sandbox's egress policy as a whole. The new
+policy applies to the running Sandbox: new connections follow it within about
+10 seconds, and an open connection it does not allow is closed within about 30
+seconds. A connection that cannot be checked stays open for at most 60 minutes.
+It is INVALID_ARGUMENT for a rule that does not parse, for more than 100 rules,
+and the message names the rule.
 """#
         flag --default help="What a connection no rule matches does" required=#true {
             arg <default> {
@@ -1611,6 +1617,9 @@ running or stopped, or its Workspace has no credit left.
 """#
             flag --name help="The customer's name for the disk backup, at most 63 characters. Empty: the platform names it by the time it is taken (\"Disk backup 2026-11-19 15:04 UTC\")." {
                 arg <name>
+            }
+            flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Optional: without it every call takes a new disk backup. Repeating a call with the same request_id for the same Server and the same name returns the same disk backup and takes no second one; the same request_id with a different name is ALREADY_EXISTS. After that disk backup is deleted, the same request_id takes a new one." {
+                arg <request-id>
             }
             arg <SERVER_ID> help=""
         }
@@ -2772,6 +2781,9 @@ Roles: Admin, Developer, Viewer.
         }
         flag "--workspace-id --workspace" help="The Workspace (its id) the storage would belong to. Empty means the Organization's default Workspace; another Organization's answers NOT_FOUND." {
             arg <workspace-id>
+        }
+        flag --dedicated-hive-id help="For DEDICATED, the dedicated storage (DedicatedHive.id) that blocks would be added to: the answer then lists only the block sizes that can be added to it. Empty lists the sizes a new dedicated storage can be created with." {
+            arg <dedicated-hive-id>
         }
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
