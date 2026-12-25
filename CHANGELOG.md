@@ -1,11 +1,21 @@
 # Changelog
 
-## 0.15.0
+## 0.16.0
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - A Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
 - `sandbox get` shows the attached File Systems, and the File System that kept the last resume from running.
+
+## 0.15.1
+
+- Built on `github.com/phron-net/api` v0.136.0.
+- `server backup delete` also takes a failed disk backup of any kind off the list; a finished scheduled one is still refused.
+
+## 0.15.0
+
+- Built on `github.com/phron-net/api` v0.135.0.
+- `server backup list` shows `failure_reason` for a disk backup that failed: why, in one sentence.
 
 ## 0.14.0
 
