@@ -479,6 +479,9 @@ FAILED_PRECONDITION while the File System still has Mounts (detach them
 first), and while files not yet copied to the bucket would be lost, unless
 discard_unexported_files is set; the reason names how many changes wait. Idempotent for
 a File System that is already being deleted or gone.
+
+FAILED_PRECONDITION also while a Sandbox has it attached, a paused one
+included (delete the Sandbox or detach the File System from it).
 """#
         flag --discard-unexported-files help="Delete although files not yet copied to the bucket would be lost."
         flag --yes help="Do it without asking"
@@ -1068,6 +1071,9 @@ Sandbox's logs (GetSandboxLogs). Port 80 is taken by the Sandbox itself. A
 start command of more than 64 arguments or 8 KiB is not run.
 The same holds for a Dockerfile (BuildSandboxTemplate) and for a later version
 (PublishSandboxTemplateVersion).
+
+INVALID_ARGUMENT also when the list of File Systems breaks a rule of
+SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
 """#
             flag "--workspace-id --workspace" help="The Workspace that will own the template. Empty means the Organization's default Workspace." {
                 arg <workspace-id>
@@ -1093,6 +1099,9 @@ The same holds for a Dockerfile (BuildSandboxTemplate) and for a later version
                 arg <egress> {
                     choices allow deny
                 }
+            }
+            flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4" var=#true {
+                arg "<ID:PATH[:ro]>"
             }
             flag --image help="The OCI image the version boots from, such as ghcr.io/example/agent:1.4" required=#true {
                 arg <REF>
@@ -1138,6 +1147,9 @@ Requests repeat and conflict as in CreateSandboxTemplate.
                 arg <egress> {
                     choices allow deny
                 }
+            }
+            flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4" var=#true {
+                arg "<ID:PATH[:ro]>"
             }
             flag --dockerfile help="The Dockerfile the image is built from, at most 64 KiB, with no build context" required=#true {
                 arg <PATH>
@@ -1252,9 +1264,21 @@ the balance is not positive, when the Organization's account setup is not
 complete, or when the Workspace is suspended (the message says which), and
 when the template has no PUBLISHED version yet.
 
+UNAVAILABLE while nothing can start in the Location for a few minutes: try again, or name another Location.
+
 A retry with the same request_id, Workspace and fields returns the Sandbox the
 first attempt made, and creates nothing new. The same request_id with other
 fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
+
+A Sandbox starts with the template's File Systems attached unless the request
+says otherwise (see file_systems on the request). A Sandbox with a File System
+starts from the template's disk without its saved memory: the programs start
+anew, so the start takes longer. A create that attaches a File System is
+refused with NOT_FOUND for a File System that the Sandbox's Workspace does not
+have, with INVALID_ARGUMENT for a list that breaks a rule of SandboxFileSystem
+or comes with without_file_systems, and with FAILED_PRECONDITION for a File
+System in another Location or not ACTIVE or DEGRADED. The message names the
+rule.
 """#
         flag --template help="The Sandbox Template to start from (its id). Required. A ready template of Phron, or one of the Workspace's own. INVALID_ARGUMENT when it is not readable by the Workspace." required=#true {
             arg <template>
@@ -1283,11 +1307,15 @@ fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
         flag --egress-policy help="The Sandbox's starting egress policy, checked as SetSandboxEgressPolicy checks it. Leave it out to start from the template's. See SandboxEgressPolicy. JSON with: defaultAction, rules (--schema describes them)" {
             arg <JSON>
         }
+        flag --without-file-systems help="Attaches no File System, whatever the template names. INVALID_ARGUMENT together with file_systems."
         flag --vcpus help="Virtual CPUs; with --memory-gib, instead of the template's size" {
             arg <N>
         }
         flag --memory-gib help="Memory in GiB; with --vcpus, instead of the template's size" {
             arg <N>
+        }
+        flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4" var=#true {
+            arg "<ID:PATH[:ro]>"
         }
         arg <NAME> help="The customer's name for the Sandbox, 1 to 63 characters."
     }
@@ -1312,11 +1340,15 @@ belongs to it.
 
 RESOURCE_EXHAUSTED when the Location has no room for the Sandbox, or when the
 Workspace's quota would be passed, and the message names which. The Sandbox stays
-paused. FAILED_PRECONDITION while the balance is not positive (the message says to
+paused. UNAVAILABLE while nothing can start in the Location for a few minutes:
+try again. FAILED_PRECONDITION while the balance is not positive (the message says to
 add credit), and while the Sandbox is quarantined or deleted. INVALID_ARGUMENT
 when its idle timeout is outside the range SetSandboxTimeouts allows. When the room
 is taken between this answer and the start, the Sandbox stays PAUSED with the
 reason LOCATION_FULL. Idempotent for a Sandbox that is RUNNING.
+
+FAILED_PRECONDITION also while an attached File System cannot be used (the
+message names it).
 """#
         flag --start-fresh help="Only for a Sandbox whose state_reason is FILES_LOST: start it again as it was when you created it. What you did in it since then is lost. It keeps its id, access token and addresses. Without it, such a Sandbox is FAILED_PRECONDITION. Ignored for any other."
         arg <SANDBOX_ID> help=""
@@ -1333,16 +1365,27 @@ stable name, because names are unique: SetSandboxStableName gives a copy one.
 
 The copies are admitted against the Workspace's quota together: if they do not
 all fit, none is created, and the call is RESOURCE_EXHAUSTED with the quota
-named. FAILED_PRECONDITION while the source is creating, deleting, quarantined
+named. UNAVAILABLE while nothing can start in the Location for a few minutes:
+try again. FAILED_PRECONDITION while the source is creating, deleting, quarantined
 or deleted. A repeat with the same request_id, source and count returns the
 same Sandboxes; the same request_id with another source or count is
 ALREADY_EXISTS.
+
+A copy also starts with the source's attached File Systems. A File System is
+shared, never copied: the copies and the source see the same files. A copy that
+only reads a File System its source writes (read_only_file_system_ids) keeps
+the source's files but not its memory: its programs start again.
+FAILED_PRECONDITION also when an attached File System cannot be used now.
+read_only_file_system_ids counts among the fields a repeat must send unchanged.
 """#
         flag --count help="The number of copies, from 1 to 20." {
             arg <count>
         }
         flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
             arg <request-id>
+        }
+        flag --read-only-file-system help="Attached File Systems of the source that the copies get READ_ONLY. The others keep the source's access. A copy whose access differs from the source's starts its programs again (see ForkSandbox). INVALID_ARGUMENT for an id that is not attached to the source." var=#true {
+            arg <read-only-file-system>
         }
         arg <SANDBOX_ID> help=""
     }
@@ -1500,10 +1543,12 @@ are set with SetSandboxPortAccess.
     }
     cmd egress help="Replaces a Sandbox's egress policy as a whole" {
         long_help #"""
-Replaces a Sandbox's egress policy as a whole. It
-applies at once to the running Sandbox's new connections; a connection that is
-already open can stay open. It is INVALID_ARGUMENT for a rule that does not
-parse, for more than 100 rules, and the message names the rule.
+Replaces a Sandbox's egress policy as a whole. The new
+policy applies to the running Sandbox: new connections follow it within about
+10 seconds, and an open connection it does not allow is closed within about 30
+seconds. A connection that cannot be checked stays open for at most 60 minutes.
+It is INVALID_ARGUMENT for a rule that does not parse, for more than 100 rules,
+and the message names the rule.
 """#
         flag --default help="What a connection no rule matches does" required=#true {
             arg <default> {
@@ -1513,6 +1558,27 @@ parse, for more than 100 rules, and the message names the rule.
         flag --rule help="allow or deny a domain, a CIDR block or any; repeat for more" var=#true {
             arg "<ACTION=DESTINATION[,PORT[-PORT]]>"
         }
+        arg <SANDBOX_ID> help=""
+    }
+    cmd file-systems help="Replaces the list of File Systems attached to a PAUSED Sandbox as a whole; an empty list detaches them all" {
+        long_help #"""
+Replaces the list of File Systems attached to a PAUSED
+Sandbox as a whole; an empty list detaches them all. No file in a File System
+is deleted. The list applies at the next resume. When anything in the list
+changed, access included, that resume keeps the Sandbox's own files but not
+its memory: its programs start again. Idempotent.
+
+INVALID_ARGUMENT for a list that breaks a rule of SandboxFileSystem, and the
+message names the rule. NOT_FOUND for a File System that the Sandbox's
+Workspace does not have. FAILED_PRECONDITION while the Sandbox is not PAUSED
+or is being resumed, and, for a list that adds or changes one, when a File
+System of it is in another Location or is not ACTIVE or DEGRADED. A list that
+only detaches is accepted whatever the state of those it keeps.
+"""#
+        flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4" var=#true {
+            arg "<ID:PATH[:ro]>"
+        }
+        flag --detach-all help="Detach every File System; no file in them is deleted"
         arg <SANDBOX_ID> help=""
     }
     cmd exec help="Run a command in a Sandbox, print its output as it comes and exit with its status" {
