@@ -377,6 +377,8 @@ impl<'a> Types<'a> {
                             | "only_copy_of_disk"
                             // Such a copy cannot be restored.
                             | "damaged"
+                            // Why a disk backup failed, which its state alone does not say.
+                            | "failure_reason"
                     ));
                 if matches!(
                     described.kind,

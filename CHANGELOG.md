@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- Built on `github.com/phron-net/api` v0.135.0.
+- `server backup list` shows `failure_reason` for a disk backup that failed: why, in one sentence.
+
 ## 0.14.0
 
 - Built on `github.com/phron-net/api` v0.131.0.
