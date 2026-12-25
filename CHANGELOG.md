@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- Built on `github.com/phron-net/api` v0.136.0.
+- `server backup delete` also takes a failed disk backup of any kind off the list; a finished scheduled one is still refused.
+
 ## 0.15.0
 
 - Built on `github.com/phron-net/api` v0.135.0.
