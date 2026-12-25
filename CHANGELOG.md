@@ -5,7 +5,7 @@
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - A Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
-- `sandbox get` shows the attached File Systems.
+- `sandbox get` shows the attached File Systems, and the File System that kept the last resume from running.
 
 ## 0.14.0
 
