@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - Built on `github.com/phron-net/api` v0.143.0.
 - `server backup create` sends a `request_id`, so a call sent twice takes one disk backup, not two billed ones. `--request-id` sets it, to repeat a call that got no answer.

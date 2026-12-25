@@ -1,6 +1,6 @@
 [package]
 name = "phron"
-version = "0.15.1"
+version = "0.16.0"
 edition = "2024"
 description = "Command-line interface for Phron (https://phron.net)"
 license = "Apache-2.0"
