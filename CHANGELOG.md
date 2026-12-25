@@ -7,6 +7,8 @@
 
 ## 0.16.0
 
+Not published: its build for macOS got no runner. Its changes are in 0.17.0.
+
 - Built on `github.com/phron-net/api` v0.143.0.
 - `server backup create` sends a `request_id`, so a call sent twice takes one disk backup, not two billed ones. `--request-id` sets it, to repeat a call that got no answer.
 - `storage availability --dedicated-hive-id` lists the block sizes that can be added to one dedicated storage.

@@ -33,8 +33,8 @@ jobs:
         include:
           - { name: linux_amd64, target: x86_64-unknown-linux-musl, runner: ubuntu-latest }
           - { name: linux_arm64, target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
-          - { name: darwin_amd64, target: x86_64-apple-darwin, runner: macos-latest }
-          - { name: darwin_arm64, target: aarch64-apple-darwin, runner: macos-latest }
+          - { name: darwin_amd64, target: x86_64-apple-darwin, runner: macos-15 }
+          - { name: darwin_arm64, target: aarch64-apple-darwin, runner: macos-15 }
           - { name: windows_amd64, target: x86_64-pc-windows-msvc, runner: windows-latest }
           - { name: windows_arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
     # GitHub-hosted: this is a public repository.
