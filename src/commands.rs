@@ -57,7 +57,7 @@ struct Node {
 
 const ABOUT: &str = "Command-line interface for Phron (https://phron.net).
 
-Every command signs in as the person who ran `phron login` (or `phron signup`), or as an API client of your Organization when PHRON_CLIENT_ID and PHRON_CLIENT_SECRET are set, and makes the same calls the console makes, so a refusal here is the console's refusal.
+Every command signs in as the person who ran `phron login` (or `phron signup`), or as an API client when PHRON_CLIENT_ID and PHRON_CLIENT_SECRET are set, and makes the same calls the console makes, so a refusal here is the console's refusal.
 
 Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wrongly.";
 

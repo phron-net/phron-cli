@@ -28,7 +28,7 @@ The sign-in is kept in `phron/login.json` in your configuration directory (`~/.c
 
 ### API clients, for CI
 
-A script or a pipeline signs in as an API client of your Organization, made on the console's API clients page. Its variables win over a person's sign-in. The names are the same as the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) reads.
+A script or a pipeline signs in as an API client of your Organization or individual account, made on the console's API clients page. Its variables win over a person's sign-in. The names are the same as the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) reads.
 
 | Variable | Default |
 |---|---|
@@ -38,6 +38,8 @@ A script or a pipeline signs in as an API client of your Organization, made on t
 | `PHRON_TOKEN_URL` | `https://api.phron.net/oauth/token` |
 
 The API client's Role decides what it may do, and a refusal is the API's own.
+
+A client of an individual account works in one Workspace, and a command without `--workspace-id` runs there. It cannot make an API key, a Workspace or another API client, or buy a Server commitment (so it cannot create or change a Lite Server).
 
 Each command signs in once, and the sign-in takes 30 requests a minute from one address: a script that runs more commands than that has to wait and retry.
 

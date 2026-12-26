@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The help and the README say that an individual account has API clients too, and what such a client cannot do.
+
 ## 0.19.0
 
 - `phron sandbox template create` and `publish` take `--archive BUCKET/KEY`: a template from an image you saved with `docker save` and uploaded to a bucket.
