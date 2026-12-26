@@ -1129,7 +1129,7 @@ The same holds for a Dockerfile (BuildSandboxTemplate) and for a later version
                 arg <REF>
             }
             flag --archive help="A file in a bucket of the template's Workspace, as `docker save` writes it, instead of --image" {
-                arg <BUCKET/KEY>
+                arg "<BUCKET/KEY>"
             }
             flag --registry-user help="The user that pulls a private image" {
                 arg <USER>
@@ -1196,7 +1196,7 @@ deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
                 arg <PATH>
             }
             flag --archive help="A file in a bucket of the template's Workspace, as `docker save` writes it, instead of --image" {
-                arg <BUCKET/KEY>
+                arg "<BUCKET/KEY>"
             }
             flag --registry-user help="The user that pulls a private image" {
                 arg <USER>
