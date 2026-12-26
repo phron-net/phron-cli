@@ -24,7 +24,7 @@ phron signup --link '<the link in the mail>'  # signs this computer in and print
 
 At a terminal the first command asks you to accept the terms and waits for the link. An AI agent can run both steps and read the mail itself; the person accepts the terms, and the agent then passes `--accept-terms <version>`. A new account creates nothing until its setup is finished, and runs nothing without credit. A refusal says what to do, and `phron api-key create` makes the API key afterwards.
 
-The sign-in is kept in `phron/login.json` in your configuration directory (`~/.config` on Linux and macOS, `%APPDATA%` on Windows), readable by you alone. It lasts while it is used: after 30 days unused, or 90 days at most, sign in again. A Phron API key (`phron api-key create|list|revoke`) is for the sandbox SDK and inference; the command line itself does not sign in with one.
+The sign-in is kept in `phron/login.json` in your configuration directory (`~/.config` on Linux and macOS, `%APPDATA%` on Windows), readable by you alone. It lasts while it is used: after 30 days unused, or 90 days at most, sign in again. A Phron API key (`phron api-key create|list|revoke`) is for Sandbox client libraries and inference; the command line itself does not sign in with one.
 
 ### API clients, for CI
 

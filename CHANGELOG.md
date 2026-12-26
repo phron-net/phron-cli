@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1
+
+- The help of `phron api-key` says "Sandbox client libraries".
+
 ## 0.18.0
 
 - New `phron signup`: makes an account for a person with the mail invitation as the proof of the address, signs in and prints a Phron API key.
