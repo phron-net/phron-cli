@@ -136,7 +136,7 @@ fn template_settings() -> Vec<Arg> {
         choice(
             "class",
             ["code", "computer"],
-            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)",
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own cannot be one)",
         ),
         number(
             "vcpus",
@@ -187,7 +187,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "disk-gib",
                 "N",
-                "Disk in GiB, 4 to 22 for each vCPU; with --vcpus and --memory-gib; the template's when left out",
+                "Disk in GiB, 4 to 22 for each vCPU; with --vcpus and --memory-gib; the template's when left out. Not for a Computer Sandbox",
             )
             .requires_all(["vcpus", "memory-gib"]),
         ],

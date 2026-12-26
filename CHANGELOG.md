@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- `phron sandbox create`, `template create` and `template build` take `--disk-gib`: the disk of a Sandbox, 4 to 22 GiB for each vCPU. Left out, a template's disk is 4 GiB and a Sandbox has its template's. A Computer Sandbox's disk comes with its size.
+
 ## 0.20.0
 
-- `phron sandbox create`, `template create` and `template build` take `--disk-gib`: the disk of a Sandbox, 4 to 22 GiB for each vCPU. Left out, a template's disk is 4 GiB and a Sandbox has its template's.
+- `phron sandbox quota` lists the sizes a Computer Sandbox comes in, with the disk and the price of each (public API v0.152.0).
 
 ## 0.19.1
 
