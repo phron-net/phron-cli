@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
 
 - `phron sandbox quota` lists the sizes a Computer Sandbox comes in, with the disk and the price of each (public API v0.152.0).
 
