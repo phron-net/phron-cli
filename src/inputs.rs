@@ -141,14 +141,19 @@ fn template_settings() -> Vec<Arg> {
         number(
             "vcpus",
             "N",
-            "Virtual CPUs of the Sandboxes that start from the template",
+            "Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4 or 8",
         )
         .required(true),
-        number("memory-gib", "N", "Memory in GiB of those Sandboxes").required(true),
+        number(
+            "memory-gib",
+            "N",
+            "Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU",
+        )
+        .required(true),
         number(
             "disk-gib",
             "N",
-            "Disk in GiB of those Sandboxes; 4 when left out",
+            "Disk in GiB of those Sandboxes, 4 to 22 for each vCPU; 4 when left out",
         ),
         number(
             "idle-timeout",
@@ -170,19 +175,19 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "vcpus",
                 "N",
-                "Virtual CPUs; with --memory-gib, instead of the template's size",
+                "Virtual CPUs, 1, 2, 4 or 8; with --memory-gib, instead of the template's size",
             )
             .requires("memory-gib"),
             number(
                 "memory-gib",
                 "N",
-                "Memory in GiB; with --vcpus, instead of the template's size",
+                "Memory in GiB, 2, 3 or 4 for each vCPU; with --vcpus, instead of the template's size",
             )
             .requires("vcpus"),
             number(
                 "disk-gib",
                 "N",
-                "Disk in GiB; with --vcpus and --memory-gib; the template's when left out",
+                "Disk in GiB, 4 to 22 for each vCPU; with --vcpus and --memory-gib; the template's when left out",
             )
             .requires_all(["vcpus", "memory-gib"]),
         ],

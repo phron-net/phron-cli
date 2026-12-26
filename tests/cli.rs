@@ -906,7 +906,7 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
         "--vcpus",
         "1",
         "--memory-gib",
-        "1",
+        "2",
         "--class",
         "computer",
         "--idle-timeout",
@@ -966,7 +966,7 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
             "--vcpus",
             "1",
             "--memory-gib",
-            "1",
+            "2",
         ],
     )
     .await;
@@ -1067,7 +1067,7 @@ async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
         format!("sandbox stable-name {ID} my-agent --auth api-key --rotate-token"),
         format!("sandbox template publish {ID}"),
         format!("sandbox template publish {ID} --image a --dockerfile b"),
-        "sandbox template build a --vcpus 1 --memory-gib 1".to_string(),
+        "sandbox template build a --vcpus 1 --memory-gib 2".to_string(),
     ] {
         let args: Vec<&str> = words.split(' ').collect();
         let (code, out) = run(&api, &args).await;
