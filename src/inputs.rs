@@ -63,9 +63,9 @@ pub fn replaced(rpc: &str) -> &'static [&'static str] {
         CREATE => &["size"],
         EGRESS => &["policy"],
         SECRET => &["value"],
-        TEMPLATE_CREATE => &["settings", "image"],
+        TEMPLATE_CREATE => &["settings", "image", "archive"],
         TEMPLATE_BUILD => &["settings", "dockerfile"],
-        TEMPLATE_PUBLISH => &["image", "dockerfile"],
+        TEMPLATE_PUBLISH => &["image", "dockerfile", "archive"],
         _ => &[],
     }
 }
@@ -98,6 +98,14 @@ fn dockerfile() -> Arg {
         "dockerfile",
         "PATH",
         "The Dockerfile the image is built from, at most 64 KiB, with no build context",
+    )
+}
+
+fn archive() -> Arg {
+    flag(
+        "archive",
+        "BUCKET/KEY",
+        "A file in a bucket of the template's Workspace, as `docker save` writes it, instead of --image",
     )
 }
 
@@ -199,8 +207,13 @@ pub fn args(rpc: &str) -> Vec<Arg> {
         ],
         TEMPLATE_CREATE => {
             let mut args = template_settings();
-            args.push(image().required(true));
-            args.extend(registry());
+            args.push(
+                image()
+                    .required_unless_present("archive")
+                    .conflicts_with("archive"),
+            );
+            args.push(archive());
+            args.extend(registry().map(|arg| arg.conflicts_with("archive")));
             args
         }
         TEMPLATE_BUILD => {
@@ -211,11 +224,12 @@ pub fn args(rpc: &str) -> Vec<Arg> {
         TEMPLATE_PUBLISH => {
             let mut args = vec![
                 image()
-                    .required_unless_present("dockerfile")
-                    .conflicts_with("dockerfile"),
+                    .required_unless_present_any(["dockerfile", "archive"])
+                    .conflicts_with_all(["dockerfile", "archive"]),
                 dockerfile(),
+                archive().conflicts_with("dockerfile"),
             ];
-            args.extend(registry().map(|arg| arg.conflicts_with("dockerfile")));
+            args.extend(registry().map(|arg| arg.conflicts_with_all(["dockerfile", "archive"])));
             args
         }
         _ => Vec::new(),
@@ -300,14 +314,19 @@ pub fn complete(
         }
         TEMPLATE_CREATE => {
             request.insert("settings".to_string(), settings(args));
-            request.insert("image".to_string(), image_source(args)?);
+            match given(args, "archive") {
+                Some(typed) => request.insert("archive".to_string(), archive_source(typed)?),
+                None => request.insert("image".to_string(), image_source(args)?),
+            };
         }
         TEMPLATE_BUILD => {
             request.insert("settings".to_string(), settings(args));
             request.insert("dockerfile".to_string(), dockerfile_source(args)?);
         }
         TEMPLATE_PUBLISH => {
-            if args.contains_key("image") {
+            if let Some(typed) = given(args, "archive") {
+                request.insert("archive".to_string(), archive_source(typed)?);
+            } else if args.contains_key("image") {
                 request.insert("image".to_string(), image_source(args)?);
             } else {
                 request.insert("dockerfile".to_string(), dockerfile_source(args)?);
@@ -437,6 +456,16 @@ fn image_source(args: &Map<String, Value>) -> cli_engine::Result<Value> {
     Ok(image)
 }
 
+/// `--archive BUCKET/KEY`: the bucket ends at the first `/`, as a key may hold more of them.
+fn archive_source(typed: &str) -> cli_engine::Result<Value> {
+    match typed.split_once('/') {
+        Some((bucket, key)) if !bucket.is_empty() && !key.is_empty() => {
+            Ok(json!({ "bucket": bucket, "objectKey": key }))
+        }
+        _ => Err(usage(format!("--archive is BUCKET/KEY, not {typed:?}"))),
+    }
+}
+
 fn dockerfile_source(args: &Map<String, Value>) -> cli_engine::Result<Value> {
     let path = given(args, "dockerfile").unwrap_or_default();
     let text = std::fs::read_to_string(path)
@@ -477,6 +506,17 @@ mod tests {
             "allow=a.example,65536",
         ] {
             assert!(egress_rule(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_archive_is_a_bucket_and_a_key_with_its_slashes() {
+        assert_eq!(
+            archive_source("images/team/app.tar").unwrap(),
+            json!({"bucket": "images", "objectKey": "team/app.tar"})
+        );
+        for bad in ["", "images", "images/", "/app.tar"] {
+            assert!(archive_source(bad).is_err(), "{bad}");
         }
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0
+
+- `phron sandbox template create` and `publish` take `--archive BUCKET/KEY`: a template from an image you saved with `docker save` and uploaded to a bucket.
+
 ## 0.18.1
 
 - The help of `phron api-key` says "Sandbox client libraries".

@@ -143,6 +143,13 @@ phron sandbox template create agent --image ghcr.io/example/agent:1.4 --vcpus 2 
 phron sandbox template build agent-next --dockerfile Dockerfile --vcpus 2 --memory-gib 4
 ```
 
+A template can also start from an image you built yourself. Save it with `docker save my-image -o image.tar`, upload the file to a bucket of the Workspace with an S3 tool, and name it as `BUCKET/KEY`:
+
+```sh
+phron sandbox template create my-agent --archive my-bucket/image.tar --vcpus 2 --memory-gib 4
+phron sandbox template publish <template id> --archive my-bucket/image.tar
+```
+
 `sandbox list`, `logs`, `secret list`, `template list` and `template versions` read every page unless you give `--page-size` or `--page-token`. In a terminal `template build-log` prints the log as it is.
 
 These commands work inside a Sandbox:
