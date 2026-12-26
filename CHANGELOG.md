@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 - New `phron signup`: makes an account for a person with the mail invitation as the proof of the address, signs in and prints a Phron API key.
 - New `phron login` and `phron logout`: a person signs in with their own account. `PHRON_CLIENT_ID` and `PHRON_CLIENT_SECRET` still win.
