@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New `phron signup`: makes an account for a person with the mail invitation as the proof of the address, signs in and prints a Phron API key.
+- New `phron login` and `phron logout`: a person signs in with their own account. `PHRON_CLIENT_ID` and `PHRON_CLIENT_SECRET` still win.
+- New `phron api-key create|list|revoke`.
+
 ## 0.17.1
 
 - The changes of 0.16.0 and 0.17.0, which were not published. Both macOS binaries are built in one release job.

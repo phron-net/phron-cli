@@ -185,6 +185,7 @@ pub fn group_help(path: &str) -> &'static str {
         "server rescue" => "The rescue system",
         "commitment-order" => "Commitment orders",
         "os" => "Operating systems",
+        "api-key" => "Phron API keys, for the sandbox SDK and inference",
         "location" => "Server locations",
         "ssh-key" => "SSH keys",
         "ipv4" => "IPv4 addresses",

@@ -13,6 +13,7 @@ use cli_engine::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::account;
 use crate::answer;
 use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
@@ -56,7 +57,7 @@ struct Node {
 
 const ABOUT: &str = "Command-line interface for Phron (https://phron.net).
 
-Every command signs in as an API client of your Organization, with the client ID and secret in PHRON_CLIENT_ID and PHRON_CLIENT_SECRET, and makes the same calls the console makes, so a refusal here is the console's refusal.
+Every command signs in as the person who ran `phron login` (or `phron signup`), or as an API client of your Organization when PHRON_CLIENT_ID and PHRON_CLIENT_SECRET are set, and makes the same calls the console makes, so a refusal here is the console's refusal.
 
 Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wrongly.";
 
@@ -114,6 +115,12 @@ pub fn cli(api: Api) -> Result<Cli, String> {
         .commands
         .extend(sandbox::file_commands(api.clone()));
 
+    root.groups
+        .entry("api-key".to_string())
+        .or_default()
+        .commands
+        .extend(account::api_key_commands(&api));
+
     let answering: HashSet<String> = OPS.iter().map(|op| op.command.replace(' ', ":")).collect();
     let mut config = CliConfig::new("phron", "Command-line interface for Phron", "phron")
         .with_long(ABOUT)
@@ -122,7 +129,11 @@ pub fn cli(api: Api) -> Result<Cli, String> {
                 let answers = answering.contains(path);
                 // What `sandbox files` answers is not a list the framework can filter, and it would say so only after the
                 // change was made.
-                if !answers && path.starts_with("sandbox:") && !middleware.filter.is_empty() {
+                // The same for a person's account and its API keys: a key is printed once, so it must not be made and then lost.
+                let unfiltered = path.starts_with("sandbox:")
+                    || path.starts_with("api-key:")
+                    || matches!(path, "signup" | "login" | "logout");
+                if !answers && unfiltered && !middleware.filter.is_empty() {
                     return Err(usage(
                         "--filter keeps items of a list, and this command answers none: use --expr",
                     ));
@@ -131,8 +142,11 @@ pub fn cli(api: Api) -> Result<Cli, String> {
             },
         ))
         .with_build(BuildInfo::new(env!("CARGO_PKG_VERSION")))
-        .with_command(sessions::ssh_proxy(api))
+        .with_command(sessions::ssh_proxy(api.clone()))
         .with_command(version());
+    for command in account::commands(&api) {
+        config = config.with_command(command);
+    }
     for (name, node) in root.groups {
         let group = group(&name, &name, node);
         config = config.with_module(Module::new("Resources", move |_context| group.clone()));
