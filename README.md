@@ -136,6 +136,12 @@ phron sandbox metrics "$ID" --since 24h
 phron sandbox delete "$ID" --yes
 ```
 
+A Sandbox has 1, 2, 4 or 8 vCPUs with 2, 3 or 4 GiB of memory for each, and a disk of 4 to 22 GiB for each vCPU. It takes its template's size unless you give `--vcpus` and `--memory-gib`, and its template's disk unless you also give `--disk-gib`. A template's disk is 4 GiB unless `template create` or `template build` names another. The whole disk is billed while the Sandbox runs.
+
+```sh
+phron sandbox create builder --template <template id> --vcpus 4 --memory-gib 8 --disk-gib 40
+```
+
 A secret's value and a registry password are read from a file (`-` is standard input), never from the command line:
 
 ```sh

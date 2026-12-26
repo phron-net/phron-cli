@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- `phron sandbox create`, `template create` and `template build` take `--disk-gib`: the disk of a Sandbox, 4 to 22 GiB for each vCPU. Left out, a template's disk is 4 GiB and a Sandbox has its template's.
+
 ## 0.19.1
 
 - The help and the README say that an individual account has API clients too, and what such a client cannot do.

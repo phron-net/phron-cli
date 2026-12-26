@@ -146,6 +146,11 @@ fn template_settings() -> Vec<Arg> {
         .required(true),
         number("memory-gib", "N", "Memory in GiB of those Sandboxes").required(true),
         number(
+            "disk-gib",
+            "N",
+            "Disk in GiB of those Sandboxes; 4 when left out",
+        ),
+        number(
             "idle-timeout",
             "SECONDS",
             "Seconds without activity before those Sandboxes are paused; 600 when left out",
@@ -174,6 +179,12 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 "Memory in GiB; with --vcpus, instead of the template's size",
             )
             .requires("vcpus"),
+            number(
+                "disk-gib",
+                "N",
+                "Disk in GiB; with --vcpus and --memory-gib; the template's when left out",
+            )
+            .requires_all(["vcpus", "memory-gib"]),
         ],
         EGRESS => vec![
             choice(
@@ -351,7 +362,11 @@ pub fn redact(request: &mut Map<String, Value>) {
 }
 
 fn size(args: &Map<String, Value>) -> Value {
-    json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") })
+    let mut size = json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") });
+    if let Some(disk) = args.get("disk-gib") {
+        size["diskGib"] = disk.clone();
+    }
+    size
 }
 
 fn settings(args: &Map<String, Value>) -> Value {

@@ -997,7 +997,7 @@ async fn sandbox_flags_become_the_apis_request() {
     }
     for words in [
         format!(
-            "sandbox create agent-1 --template {ID} --location fsn --vcpus 2 --memory-gib 4 --idle-timeout 60"
+            "sandbox create agent-1 --template {ID} --location fsn --vcpus 2 --memory-gib 4 --disk-gib 20 --idle-timeout 60"
         ),
         format!("sandbox fork {ID}"),
         format!(
@@ -1012,7 +1012,10 @@ async fn sandbox_flags_become_the_apis_request() {
     }
     let create = &sent(&server, "CreateSandbox").await[0];
     assert_eq!(create["templateId"], ID);
-    assert_eq!(create["size"], json!({"vcpus": 2, "memoryGib": 4}));
+    assert_eq!(
+        create["size"],
+        json!({"vcpus": 2, "memoryGib": 4, "diskGib": 20})
+    );
     assert_eq!(create["idleTimeoutSeconds"], 60);
     assert_eq!(sent(&server, "ForkSandbox").await[0]["count"], 1);
     assert_eq!(
@@ -1051,6 +1054,7 @@ async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
     for words in [
         "sandbox create a --location fsn".to_string(),
         format!("sandbox create a --template {ID} --location fsn --vcpus 2"),
+        format!("sandbox create a --template {ID} --location fsn --disk-gib 20"),
         format!("sandbox fork {ID} --count 21"),
         format!("sandbox timeouts {ID} --yes"),
         format!("sandbox timeouts {ID} --idle-timeout 60"),
