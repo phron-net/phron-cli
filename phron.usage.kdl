@@ -1111,13 +1111,13 @@ The same holds for a Dockerfile (BuildSandboxTemplate) and for a later version
                     choices code computer
                 }
             }
-            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template" required=#true {
+            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4 or 8" required=#true {
                 arg <N>
             }
-            flag --memory-gib help="Memory in GiB of those Sandboxes" required=#true {
+            flag --memory-gib help="Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU" required=#true {
                 arg <N>
             }
-            flag --disk-gib help="Disk in GiB of those Sandboxes; 4 when left out" {
+            flag --disk-gib help="Disk in GiB of those Sandboxes, 4 to 22 for each vCPU; 4 when left out" {
                 arg <N>
             }
             flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
@@ -1162,13 +1162,13 @@ Requests repeat and conflict as in CreateSandboxTemplate.
                     choices code computer
                 }
             }
-            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template" required=#true {
+            flag --vcpus help="Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4 or 8" required=#true {
                 arg <N>
             }
-            flag --memory-gib help="Memory in GiB of those Sandboxes" required=#true {
+            flag --memory-gib help="Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU" required=#true {
                 arg <N>
             }
-            flag --disk-gib help="Disk in GiB of those Sandboxes; 4 when left out" {
+            flag --disk-gib help="Disk in GiB of those Sandboxes, 4 to 22 for each vCPU; 4 when left out" {
                 arg <N>
             }
             flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
@@ -1328,13 +1328,13 @@ fields, or in another Workspace of the Organization, is ALREADY_EXISTS.
         flag --egress-policy help="The Sandbox's starting egress policy, checked as SetSandboxEgressPolicy checks it. Leave it out to start from the template's. See SandboxEgressPolicy. JSON with: defaultAction, rules (--schema describes them)" {
             arg <JSON>
         }
-        flag --vcpus help="Virtual CPUs; with --memory-gib, instead of the template's size" {
+        flag --vcpus help="Virtual CPUs, 1, 2, 4 or 8; with --memory-gib, instead of the template's size" {
             arg <N>
         }
-        flag --memory-gib help="Memory in GiB; with --vcpus, instead of the template's size" {
+        flag --memory-gib help="Memory in GiB, 2, 3 or 4 for each vCPU; with --vcpus, instead of the template's size" {
             arg <N>
         }
-        flag --disk-gib help="Disk in GiB; with --vcpus and --memory-gib; the template's when left out" {
+        flag --disk-gib help="Disk in GiB, 4 to 22 for each vCPU; with --vcpus and --memory-gib; the template's when left out" {
             arg <N>
         }
         arg <NAME> help="The customer's name for the Sandbox, 1 to 63 characters."
@@ -1659,7 +1659,10 @@ Takes an on-demand disk backup of a running or
 stopped Server. The response carries it in state CREATING.
 FAILED_PRECONDITION when the Server already holds
 ServerDiskBackupLimits.max_on_demand_disk_backups (delete one first), is not
-running or stopped, or its Workspace has no credit left.
+running or stopped, its Workspace has no credit left, or the disk of the
+running Server is busy being read (try again in a few minutes): so of two
+calls made in parallel for one running Server the second is refused. A
+repeat with the same request_id still returns its disk backup.
 """#
             flag --name help="The customer's name for the disk backup, at most 63 characters. Empty: the platform names it by the time it is taken (\"Disk backup 2026-11-19 15:04 UTC\")." {
                 arg <name>
