@@ -10,7 +10,9 @@ fn main() -> ExitCode {
         }
     };
     let code = runtime.block_on(async {
-        match phron::Api::new(phron::Config::from_env()).and_then(phron::cli) {
+        let api = phron::Api::new(phron::Config::from_env())
+            .map(|api| api.with_login_file(phron::login_file()));
+        match api.and_then(phron::cli) {
             Ok(cli) => {
                 let args = phron::arguments(std::env::args_os());
                 let output = tokio::select! {

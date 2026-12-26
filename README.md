@@ -6,9 +6,29 @@ The command line for [Phron](https://phron.net). Every operation of the [public 
 
 Download the archive for your platform from the [releases page](https://github.com/phron-net/phron-cli/releases), check it against the `SHA256SUMS` file published with it, and put `phron` on your `PATH`.
 
-## Sign in
+## Sign up and sign in
 
-The command line signs in as an API client of your Organization, made on the console's API clients page. The names are the same as the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) reads.
+A person signs in with their own account, in a browser:
+
+```sh
+phron login    # prints a link and a code, and waits until the sign-in is approved
+phron logout   # removes the sign-in from this computer
+```
+
+No account yet? `phron signup` makes one, without a browser:
+
+```sh
+phron signup --email you@example.com          # shows the terms; accept them and an invitation is mailed
+phron signup --link '<the link in the mail>'  # signs this computer in and prints a Phron API key, once
+```
+
+At a terminal the first command asks you to accept the terms and waits for the link. An AI agent can run both steps and read the mail itself; the person accepts the terms, and the agent then passes `--accept-terms <version>`. A new account creates nothing until its setup is finished, and runs nothing without credit. A refusal says what to do, and `phron api-key create` makes the API key afterwards.
+
+The sign-in is kept in `phron/login.json` in your configuration directory (`~/.config` on Linux and macOS, `%APPDATA%` on Windows), readable by you alone. It lasts while it is used: after 30 days unused, or 90 days at most, sign in again. A Phron API key (`phron api-key create|list|revoke`) is for Sandbox client libraries and inference; the command line itself does not sign in with one.
+
+### API clients, for CI
+
+A script or a pipeline signs in as an API client of your Organization or individual account, made on the console's API clients page. Its variables win over a person's sign-in. The names are the same as the [Terraform provider](https://github.com/phron-net/terraform-provider-phron) reads.
 
 | Variable | Default |
 |---|---|
@@ -19,6 +39,8 @@ The command line signs in as an API client of your Organization, made on the con
 
 The API client's Role decides what it may do, and a refusal is the API's own.
 
+A client of an individual account works in one Workspace, and a command without `--workspace-id` runs there. It cannot make an API key, a Workspace or another API client, or buy a Server commitment (so it cannot create or change a Lite Server).
+
 Each command signs in once, and the sign-in takes 30 requests a minute from one address: a script that runs more commands than that has to wait and retry.
 
 ## Commands
@@ -26,6 +48,7 @@ Each command signs in once, and the sign-in takes 30 requests a minute from one 
 | Group | What it works with |
 |---|---|
 | `server` | Servers: create, power, resize, back up, delete; console, screen, `ssh` and `scp` |
+| `signup`, `login`, `logout`, `api-key` | Your account and its Phron API keys |
 | `ipv4`, `private-network`, `ssh-key`, `custom-os` | What a Server uses |
 | `file-system`, `load-balancer`, `storage` | File Systems, load balancers, Object Storage |
 | `workspace`, `cost` | Workspaces, their limits and what they cost |
@@ -65,7 +88,7 @@ phron server get web --fields server.id,server.state
 
 **Looking before acting.** `--dry-run` on a command that changes something prints the request and sends nothing; a Server typed by its name shows there as `<ID of web>`. `--schema` prints what a command takes and whether it reads, changes or destroys.
 
-**Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend`, `storage key suspend-by-member` and `sandbox timeouts` (a shorter lifetime deletes the Sandbox).
+**Destructive commands** delete or overwrite data, or take something running away. At a terminal they ask first; anywhere else they need `--yes`. `--schema` shows `destructive` for them: the `delete` commands, `api-key revoke`, `server backup restore` and `unenroll`, `file-system create` (it sets old versions of the bucket's objects to expire), `workspace suspend`, `storage key suspend-by-member` and `sandbox timeouts` (a shorter lifetime deletes the Sandbox).
 
 **The only copy of a disk.** After a restore that did not succeed, a "Before restore" disk backup can be the only copy of the Server's disk. `server backup list` marks it (`Only copy of disk`; `onlyCopyOfDisk` in JSON). `server backup delete` is refused for it, with or without `--yes`, unless you also pass `--discard-only-copy`. The data on that disk is then lost for good.
 
@@ -113,7 +136,7 @@ phron sandbox metrics "$ID" --since 24h
 phron sandbox delete "$ID" --yes
 ```
 
-A Sandbox can use your File Systems, so that several Sandboxes work on the same files:
+A Code Sandbox can use your File Systems, so that several Sandboxes work on the same files:
 
 ```sh
 phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared"
@@ -127,6 +150,13 @@ phron sandbox secret create GITHUB_TOKEN --header Authorization --domain api.git
 phron sandbox template create agent --image ghcr.io/example/agent:1.4 --vcpus 2 --memory-gib 4 \
   --registry-user deploy --registry-password-file password.txt
 phron sandbox template build agent-next --dockerfile Dockerfile --vcpus 2 --memory-gib 4
+```
+
+A template can also start from an image you built yourself. Save it with `docker save my-image -o image.tar`, upload the file to a bucket of the Workspace with an S3 tool, and name it as `BUCKET/KEY`:
+
+```sh
+phron sandbox template create my-agent --archive my-bucket/image.tar --vcpus 2 --memory-gib 4
+phron sandbox template publish <template id> --archive my-bucket/image.tar
 ```
 
 `sandbox list`, `logs`, `secret list`, `template list` and `template versions` read every page unless you give `--page-size` or `--page-token`. In a terminal `template build-log` prints the log as it is.

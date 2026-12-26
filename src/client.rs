@@ -1,5 +1,6 @@
-//! Signing in as an API client, and one Connect JSON request.
+//! Signing in, as an API client or as the person who ran `phron login`, and one Connect JSON request.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,10 +9,13 @@ use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 
 use crate::descriptors::PACKAGE;
+use crate::login;
 
 pub const USER_AGENT: &str = concat!("phron-cli/", env!("CARGO_PKG_VERSION"));
 const DEFAULT_ENDPOINT: &str = "https://api.phron.net";
 const DEFAULT_TOKEN_URL: &str = "https://api.phron.net/oauth/token";
+/// Where a person's account is made (`phron signup`).
+const SIGNUP_ENDPOINT: &str = "https://hub.zonhoren.com";
 /// A Sandbox's own services are at this port of its address.
 const SANDBOX_DOMAIN: &str = "phronsandbox.com";
 const ENVD_PORT: u16 = 49983;
@@ -112,6 +116,7 @@ pub struct Api {
     sandbox_http: reqwest::Client,
     sandbox_services: Option<String>,
     token: Arc<OnceCell<String>>,
+    login_file: Option<PathBuf>,
 }
 
 impl Api {
@@ -135,7 +140,40 @@ impl Api {
             sandbox_http,
             sandbox_services: None,
             token: Arc::new(OnceCell::new()),
+            login_file: None,
         })
+    }
+
+    /// Keeps a person's sign-in in `path`, and signs in with it when no API client is set.
+    #[must_use]
+    pub fn with_login_file(mut self, path: Option<PathBuf>) -> Self {
+        self.login_file = path;
+        self
+    }
+
+    /// The file of a person's sign-in.
+    pub fn login_file(&self) -> Option<&Path> {
+        self.login_file.as_deref()
+    }
+
+    /// Whether commands sign in as an API client: a client's variable is set, which wins over a person's sign-in.
+    pub fn uses_api_client(&self) -> bool {
+        !self.config.client_id.is_empty() || !self.config.client_secret.is_empty()
+    }
+
+    /// The HTTP client of the API.
+    pub fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+
+    /// The token endpoint.
+    pub fn token_url(&self) -> &str {
+        &self.config.token_url
+    }
+
+    /// Where a person's account is made.
+    pub fn signup_endpoint(&self) -> &'static str {
+        SIGNUP_ENDPOINT
     }
 
     /// Reaches every Sandbox's own services at `url` instead of the Sandbox's address: a test's stand-in.
@@ -214,6 +252,9 @@ impl Api {
     }
 
     async fn sign_in(&self) -> Result<String, CliCoreError> {
+        if !self.uses_api_client() {
+            return login::access_token(self).await;
+        }
         if self.config.client_id.is_empty() || self.config.client_secret.is_empty() {
             return Err(error(
                 "unauthenticated",
@@ -261,6 +302,16 @@ impl Api {
     /// Calls `Service/Method` with `request` and gives the response, or the API's refusal under its own code.
     pub async fn call(&self, rpc: &str, request: &Value) -> Result<Value, CliCoreError> {
         let token = self.token().await?;
+        self.call_with(token, rpc, request).await
+    }
+
+    /// [`Api::call`] with a given access token.
+    pub async fn call_with(
+        &self,
+        token: &str,
+        rpc: &str,
+        request: &Value,
+    ) -> Result<Value, CliCoreError> {
         let response = self
             .http
             .post(self.url(rpc))

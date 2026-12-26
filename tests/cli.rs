@@ -936,6 +936,51 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
     assert_eq!(body["templateId"], ID);
     assert_eq!(body["dockerfile"], json!({"dockerfile": "FROM debian\n"}));
     assert!(body.get("image").is_none(), "{body}");
+
+    let from_file = [
+        "sandbox",
+        "template",
+        "publish",
+        ID,
+        "--archive",
+        "images/team/app.tar",
+    ];
+    let (code, out) = run(&api, &from_file).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "PublishSandboxTemplateVersion").await[1];
+    assert_eq!(
+        body["archive"],
+        json!({"bucket": "images", "objectKey": "team/app.tar"})
+    );
+    assert!(body.get("image").is_none(), "{body}");
+
+    let (code, out) = run(
+        &api,
+        &[
+            "sandbox",
+            "template",
+            "create",
+            "agent",
+            "--archive",
+            "images/app.tar",
+            "--vcpus",
+            "1",
+            "--memory-gib",
+            "1",
+        ],
+    )
+    .await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "CreateSandboxTemplate").await[1];
+    assert_eq!(
+        body["archive"],
+        json!({"bucket": "images", "objectKey": "app.tar"})
+    );
+    assert!(body.get("image").is_none(), "{body}");
+
+    let both = [&from_file[..], &["--image", "r.example/a:1"]].concat();
+    let (code, out) = run(&api, &both).await;
+    assert_ne!(code, 0, "{out}");
 }
 
 #[tokio::test]

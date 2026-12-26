@@ -1,13 +1,31 @@
 # Changelog
 
-## 0.18.0
+## 0.20.0
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
-- A Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
+- A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
 - `sandbox get` shows the attached File Systems, those whose folder does not answer (`disconnectedFileSystemIds`), and the File System that kept the last resume or pause from being done.
 - `filesystem delete` is refused while a Sandbox has the File System attached, a paused one included.
 - A Sandbox with a File System starts from the template's disk without its saved memory, so the start takes longer.
+
+## 0.19.1
+
+- The help and the README say that an individual account has API clients too, and what such a client cannot do.
+
+## 0.19.0
+
+- `phron sandbox template create` and `publish` take `--archive BUCKET/KEY`: a template from an image you saved with `docker save` and uploaded to a bucket.
+
+## 0.18.1
+
+- The help of `phron api-key` says "Sandbox client libraries".
+
+## 0.18.0
+
+- New `phron signup`: makes an account for a person with the mail invitation as the proof of the address, signs in and prints a Phron API key.
+- New `phron login` and `phron logout`: a person signs in with their own account. `PHRON_CLIENT_ID` and `PHRON_CLIENT_SECRET` still win.
+- New `phron api-key create|list|revoke`.
 
 ## 0.17.1
 
