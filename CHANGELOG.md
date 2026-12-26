@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `phron sandbox quota` lists the sizes a Computer Sandbox comes in, with the disk and the price of each (public API v0.152.0).
+
 ## 0.19.1
 
 - The help and the README say that an individual account has API clients too, and what such a client cannot do.
