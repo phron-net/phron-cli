@@ -27,6 +27,19 @@ pub const BUILD_LOG: &str = "SandboxService/GetSandboxTemplateBuildLog";
 /// The largest Dockerfile the API takes.
 const DOCKERFILE_BYTES: usize = 64 * 1024;
 
+/// The help of a flag whose field comment does not say enough.
+pub fn help(rpc: &str, field: &str) -> Option<&'static str> {
+    match (rpc, field) {
+        (TEMPLATE_CREATE, "sandbox") => Some(
+            "A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image; the template then takes --class computer. JSON with: sandboxId (--schema describes them)",
+        ),
+        (TEMPLATE_PUBLISH, "sandbox") => Some(
+            "A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image. JSON with: sandboxId (--schema describes them)",
+        ),
+        _ => None,
+    }
+}
+
 /// The flag of a request field that is shorter than the field's name.
 pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
     if rpc == CREATE && field == "template_id" {
@@ -151,7 +164,7 @@ fn template_settings() -> Vec<Arg> {
         choice(
             "class",
             ["code", "computer"],
-            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own cannot be one)",
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own is one only when saved from a Devbox with --sandbox)",
         ),
         number(
             "vcpus",
