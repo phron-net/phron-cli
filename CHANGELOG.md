@@ -9,6 +9,8 @@
 
 - Built on `github.com/phron-net/api` v0.169.0.
 - A Devbox can use your File Systems, with the same flags as a Code Sandbox.
+- `sandbox template create` and `sandbox template publish` take `--repository '{"url": …}'` (also `ref`, `devcontainerPath`): a public repository's `devcontainer.json` as a version, for a computer class template.
+- `sandbox template publish` takes `--replace-oldest-unused`: when the template already keeps 20 versions, the oldest one that nothing uses is removed first.
 
 ## 0.25.0
 
