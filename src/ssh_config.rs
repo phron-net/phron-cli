@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use clap::{Arg, ArgAction};
-use cli_engine::{RuntimeCommandSpec, TableColumn, Tier};
+use cli_engine::{RuntimeCommandSpec, Tier};
 use serde_json::{Value, json};
 
 use crate::client::{Api, error, usage};
