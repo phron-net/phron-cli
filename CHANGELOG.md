@@ -2,6 +2,7 @@
 
 ## 0.26.0
 
+- Built on `github.com/phron-net/api` v0.169.0.
 - A Devbox can use your File Systems, with the same flags as a Code Sandbox.
 
 ## 0.25.0
