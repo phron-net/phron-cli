@@ -3122,7 +3122,7 @@ cmd signup help="Create a Phron account for a person, sign in and make an API ke
     flag --link help="The link of the invitation mail" {
         arg <URL>
     }
-    flag --request-id help="A UUID for this attempt. Left out, phron makes a new one; give your own and send it again unchanged to make a retry safe." {
+    flag --request-id help="Give the same ID to repeat a registration safely" {
         arg <ID>
     }
 }
