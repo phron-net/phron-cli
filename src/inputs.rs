@@ -136,7 +136,7 @@ fn file_system() -> Arg {
     flag(
         "file-system",
         "ID:PATH[:ro]",
-        "A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4. Code Sandboxes only",
+        "A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4.",
     )
     .action(ArgAction::Append)
 }

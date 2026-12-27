@@ -142,7 +142,7 @@ A Sandbox of the code class has 1, 2, 4, 8 or 16 vCPUs with 2, 3 or 4 GiB of mem
 phron sandbox create builder --template <template id> --vcpus 4 --memory-gib 8 --disk-gib 40
 ```
 
-A Code Sandbox can use your File Systems, so that several Sandboxes work on the same files:
+A Sandbox can use your File Systems, so that several Sandboxes work on the same files:
 
 ```sh
 phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared"
