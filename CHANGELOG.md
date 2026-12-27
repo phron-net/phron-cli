@@ -9,6 +9,10 @@
 - `filesystem delete` is refused while a Sandbox has the File System attached, a paused one included.
 - A Sandbox with a File System starts from the template's disk without its saved memory, so the start takes longer.
 
+## 0.23.0
+
+- A Sandbox of the code class can have a disk of up to 40 GiB for each vCPU, at most 320 GiB.
+
 ## 0.22.0
 
 - A Sandbox of the code class can have 16 vCPUs with 32, 48 or 64 GiB of memory, and a disk of up to 176 GiB.
