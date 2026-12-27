@@ -306,7 +306,8 @@ fn arg_help(field: &Field) -> String {
 }
 
 fn arg(rpc: &str, field: &Field, positional: bool) -> Arg {
-    let mut arg = Arg::new(arg_id(field)).help(arg_help(field));
+    let help = inputs::help(rpc, &field.name).map_or_else(|| arg_help(field), str::to_string);
+    let mut arg = Arg::new(arg_id(field)).help(help);
     if positional {
         arg = arg
             .required(true)
