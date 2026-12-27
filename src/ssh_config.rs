@@ -22,7 +22,7 @@ pub fn command(api: Api) -> RuntimeCommandSpec {
         Tier::Mutate,
     )
     .with_long(
-        "phron sandbox ssh-config ID [--name NAME] [--user LOGIN] [--file PATH] [--remove]\n\nAdds the entry to ~/.ssh/config, or replaces the one written before for this Sandbox, and keeps the Sandbox's SSH host key beside it in phron/ID.known_hosts. Then `ssh NAME` works, and so does an editor that connects over SSH: VS Code Remote-SSH, Cursor, JetBrains Gateway. The entry runs this copy of phron with your sign-in. Run the command again after the Sandbox is restarted from its template or phron is moved. --remove takes the entry away.\n\nAn open connection counts as use: an editor window left open keeps the Sandbox running, and billed.",
+        "phron sandbox ssh-config ID [--name NAME] [--user LOGIN] [--file PATH] [--remove]\n\nAdds the entry to ~/.ssh/config, or replaces the one written before for this Sandbox, and keeps the Sandbox's SSH host key beside it in phron/ID.known_hosts. Then `ssh NAME` works, and so does an editor that connects over SSH: VS Code Remote-SSH and Cursor. The entry runs this copy of phron with your sign-in. Run the command again after the Sandbox is restarted from its template or phron is moved. --remove takes the entry away.\n\nAn open connection counts as use: an editor window left open keeps the Sandbox running, and billed.",
     )
     .with_view(vec![
         column("name", "Name").essential(true),

@@ -171,7 +171,7 @@ phron sandbox scp "$ID:notes.txt" .
 rsync -e "phron sandbox ssh" -r ./src "$ID:src"
 ```
 
-`phron sandbox ssh-config <sandbox id> --name box` writes an entry of `~/.ssh/config`, so that `ssh box`, VS Code Remote-SSH, Cursor and JetBrains Gateway reach the Sandbox; `--remove` takes it away.
+`phron sandbox ssh-config <sandbox id> --name box` writes an entry of `~/.ssh/config`, so that `ssh box`, VS Code Remote-SSH and Cursor reach the Sandbox; `--remove` takes it away.
 
 `phron sandbox create <name> --template <template id> --checkout https://github.com/your-org/your-repo` clones the repository into the new Sandbox. For a private one, `--checkout-token-env GITHUB_TOKEN` first stores the token in that variable as the Workspace Secret `GITHUB`: Phron adds it to requests to `github.com` on their way out, and it never enters the Sandbox.
 
