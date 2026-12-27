@@ -1115,10 +1115,7 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
             flag --sandbox help="A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image; the template then takes --class computer. JSON with: sandboxId (--schema describes them)" {
                 arg <JSON>
             }
-            flag --repository help="A repository's devcontainer.json, in place of `image`, for a computer class template. JSON with: devcontainerPath, ref, url (--schema describes them)" {
-                arg <JSON>
-            }
-            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own is one only when saved from a Devbox with --sandbox)" {
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a version from --repository or --sandbox takes this class)" {
                 arg <class> {
                     choices code computer
                 }
@@ -1149,6 +1146,15 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
             flag --archive help="A file in a bucket of the template's Workspace, as `docker save` writes it, instead of --image" {
                 arg "<BUCKET/KEY>"
             }
+            flag --repository help="A public Git repository whose devcontainer.json is built into the image, as its https:// clone URL, instead of --image; for a computer class template" {
+                arg <URL>
+            }
+            flag --ref help="The branch, tag or full commit hash of --repository to build; its default branch when left out" {
+                arg <REF>
+            }
+            flag --devcontainer-path help="The devcontainer.json to build, relative to the root of --repository; .devcontainer/devcontainer.json, else .devcontainer.json, when left out" {
+                arg <PATH>
+            }
             flag --registry-user help="The user that pulls a private image" {
                 arg <USER>
             }
@@ -1172,7 +1178,7 @@ Requests repeat and conflict as in CreateSandboxTemplate.
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
-            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own is one only when saved from a Devbox with --sandbox)" {
+            flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a version from --repository or --sandbox takes this class)" {
                 arg <class> {
                     choices code computer
                 }
@@ -1213,9 +1219,6 @@ deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
             flag --sandbox help="A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image. JSON with: sandboxId (--schema describes them)" {
                 arg <JSON>
             }
-            flag --repository help="For a computer class template. JSON with: devcontainerPath, ref, url (--schema describes them)" {
-                arg <JSON>
-            }
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
@@ -1228,6 +1231,15 @@ deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
             }
             flag --archive help="A file in a bucket of the template's Workspace, as `docker save` writes it, instead of --image" {
                 arg "<BUCKET/KEY>"
+            }
+            flag --repository help="A public Git repository whose devcontainer.json is built into the image, as its https:// clone URL, instead of --image; for a computer class template" {
+                arg <URL>
+            }
+            flag --ref help="The branch, tag or full commit hash of --repository to build; its default branch when left out" {
+                arg <REF>
+            }
+            flag --devcontainer-path help="The devcontainer.json to build, relative to the root of --repository; .devcontainer/devcontainer.json, else .devcontainer.json, when left out" {
+                arg <PATH>
             }
             flag --registry-user help="The user that pulls a private image" {
                 arg <USER>

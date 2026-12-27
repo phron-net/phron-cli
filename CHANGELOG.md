@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `sandbox template create` and `sandbox template publish` take a public Git repository's `devcontainer.json` as `--repository URL`, with `--ref REF` and `--devcontainer-path PATH`, for a computer class template. These replace `--repository` as JSON.
+- Fixed: `--sandbox` on `sandbox template create` and `sandbox template publish` was refused for want of `--image`.
+
 ## 0.26.0
 
 - Built on `github.com/phron-net/api` v0.169.0.
@@ -8,7 +13,7 @@
 ## 0.25.0
 
 - Built on `github.com/phron-net/api` v0.166.0.
-- `sandbox template create` and `sandbox template publish-version` take `--sandbox '{"sandboxId": …}'`: a version from a Devbox (a Sandbox of the computer class), its disk in place of an image. A new template of this kind takes `--class computer`.
+- `sandbox template create` and `sandbox template publish` take `--sandbox '{"sandboxId": …}'`: a version from a Devbox (a Sandbox of the computer class), its disk in place of an image. A new template of this kind takes `--class computer`.
 - A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
 - `sandbox get` shows the attached File Systems, those whose folder does not answer (`disconnectedFileSystemIds`), and the File System that kept the last resume or pause from being done.

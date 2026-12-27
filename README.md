@@ -165,6 +165,15 @@ phron sandbox template create my-agent --archive my-bucket/image.tar --vcpus 2 -
 phron sandbox template publish <template id> --archive my-bucket/image.tar
 ```
 
+A computer class template can start from the `devcontainer.json` of a public Git repository:
+
+```sh
+phron sandbox template create my-devbox --repository https://github.com/example/app --class computer --vcpus 2 --memory-gib 4
+phron sandbox template publish <template id> --repository https://github.com/example/app --ref main --replace-oldest-unused
+```
+
+A template keeps 20 versions. `--replace-oldest-unused` removes the oldest one that nothing uses when the template is full.
+
 `sandbox list`, `logs`, `secret list`, `template list` and `template versions` read every page unless you give `--page-size` or `--page-token`. In a terminal `template build-log` prints the log as it is.
 
 These commands work inside a Sandbox:

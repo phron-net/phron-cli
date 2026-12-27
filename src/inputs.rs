@@ -81,9 +81,9 @@ pub fn replaced(rpc: &str) -> &'static [&'static str] {
         EGRESS => &["policy"],
         FILE_SYSTEMS => &["file_systems"],
         SECRET => &["value"],
-        TEMPLATE_CREATE => &["settings", "image", "archive"],
+        TEMPLATE_CREATE => &["settings", "image", "archive", "repository"],
         TEMPLATE_BUILD => &["settings", "dockerfile"],
-        TEMPLATE_PUBLISH => &["image", "dockerfile", "archive"],
+        TEMPLATE_PUBLISH => &["image", "dockerfile", "archive", "repository"],
         _ => &[],
     }
 }
@@ -127,6 +127,33 @@ fn archive() -> Arg {
     )
 }
 
+/// A public repository in place of an image, and what of it is built. clap lets a `requires` pass when the argument it
+/// names conflicts with a given one, so `--ref` and `--devcontainer-path` name the other sources too.
+fn repository() -> [Arg; 3] {
+    let others = ["image", "archive", "field_sandbox"];
+    [
+        flag(
+            "repository",
+            "URL",
+            "A public Git repository whose devcontainer.json is built into the image, as its https:// clone URL, instead of --image; for a computer class template",
+        ),
+        flag(
+            "ref",
+            "REF",
+            "The branch, tag or full commit hash of --repository to build; its default branch when left out",
+        )
+        .requires("repository")
+        .conflicts_with_all(others),
+        flag(
+            "devcontainer-path",
+            "PATH",
+            "The devcontainer.json to build, relative to the root of --repository; .devcontainer/devcontainer.json, else .devcontainer.json, when left out",
+        )
+        .requires("repository")
+        .conflicts_with_all(others),
+    ]
+}
+
 fn registry() -> [Arg; 2] {
     [
         flag(
@@ -164,7 +191,7 @@ fn template_settings() -> Vec<Arg> {
         choice(
             "class",
             ["code", "computer"],
-            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own is one only when saved from a Devbox with --sandbox)",
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a version from --repository or --sandbox takes this class)",
         ),
         number(
             "vcpus",
@@ -259,15 +286,22 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             )
             .required(true),
         ],
+        // `field_sandbox` is the flag of the request's own `sandbox` field, a source like the others.
         TEMPLATE_CREATE => {
             let mut args = template_settings();
             args.push(
                 image()
-                    .required_unless_present("archive")
-                    .conflicts_with("archive"),
+                    .required_unless_present_any(["archive", "repository", "field_sandbox"])
+                    .conflicts_with_all(["archive", "repository", "field_sandbox"]),
             );
-            args.push(archive());
-            args.extend(registry().map(|arg| arg.conflicts_with("archive")));
+            args.push(archive().conflicts_with_all(["repository", "field_sandbox"]));
+            let [url, git_ref, path] = repository();
+            args.extend([url.conflicts_with("field_sandbox"), git_ref, path]);
+            args.extend(
+                registry().map(|arg| {
+                    arg.conflicts_with_all(["archive", "repository", "field_sandbox"])
+                }),
+            );
             args
         }
         TEMPLATE_BUILD => {
@@ -276,14 +310,21 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             args
         }
         TEMPLATE_PUBLISH => {
+            let others = ["dockerfile", "archive", "repository", "field_sandbox"];
             let mut args = vec![
                 image()
-                    .required_unless_present_any(["dockerfile", "archive"])
-                    .conflicts_with_all(["dockerfile", "archive"]),
-                dockerfile(),
-                archive().conflicts_with("dockerfile"),
+                    .required_unless_present_any(others)
+                    .conflicts_with_all(others),
+                dockerfile().conflicts_with_all(["repository", "field_sandbox"]),
+                archive().conflicts_with_all(["dockerfile", "repository", "field_sandbox"]),
             ];
-            args.extend(registry().map(|arg| arg.conflicts_with_all(["dockerfile", "archive"])));
+            let [url, git_ref, path] = repository();
+            args.extend([
+                url.conflicts_with("field_sandbox"),
+                git_ref.conflicts_with("dockerfile"),
+                path.conflicts_with("dockerfile"),
+            ]);
+            args.extend(registry().map(|arg| arg.conflicts_with_all(others)));
             args
         }
         _ => Vec::new(),
@@ -384,21 +425,26 @@ pub fn complete(
         }
         TEMPLATE_CREATE => {
             request.insert("settings".to_string(), settings(args)?);
-            match given(args, "archive") {
-                Some(typed) => request.insert("archive".to_string(), archive_source(typed)?),
-                None => request.insert("image".to_string(), image_source(args)?),
-            };
+            if let Some(url) = given(args, "repository") {
+                request.insert("repository".to_string(), repository_source(url, args));
+            } else if let Some(typed) = given(args, "archive") {
+                request.insert("archive".to_string(), archive_source(typed)?);
+            } else if !request.contains_key("sandbox") {
+                request.insert("image".to_string(), image_source(args)?);
+            }
         }
         TEMPLATE_BUILD => {
             request.insert("settings".to_string(), settings(args)?);
             request.insert("dockerfile".to_string(), dockerfile_source(args)?);
         }
         TEMPLATE_PUBLISH => {
-            if let Some(typed) = given(args, "archive") {
+            if let Some(url) = given(args, "repository") {
+                request.insert("repository".to_string(), repository_source(url, args));
+            } else if let Some(typed) = given(args, "archive") {
                 request.insert("archive".to_string(), archive_source(typed)?);
             } else if args.contains_key("image") {
                 request.insert("image".to_string(), image_source(args)?);
-            } else {
+            } else if !request.contains_key("sandbox") {
                 request.insert("dockerfile".to_string(), dockerfile_source(args)?);
             }
         }
@@ -566,6 +612,17 @@ fn image_source(args: &Map<String, Value>) -> cli_engine::Result<Value> {
         image["credentials"] = json!({ "username": user, "password": secret_file(path)? });
     }
     Ok(image)
+}
+
+fn repository_source(url: &str, args: &Map<String, Value>) -> Value {
+    let mut repository = json!({ "url": url });
+    if let Some(typed) = given(args, "ref") {
+        repository["ref"] = json!(typed);
+    }
+    if let Some(path) = given(args, "devcontainer-path") {
+        repository["devcontainerPath"] = json!(path);
+    }
+    repository
 }
 
 /// `--archive BUCKET/KEY`: the bucket ends at the first `/`, as a key may hold more of them.

@@ -984,6 +984,68 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
 }
 
 #[tokio::test]
+async fn a_template_version_comes_from_a_repository_or_a_devbox() {
+    let (server, api) = server().await;
+    for method in ["CreateSandboxTemplate", "PublishSandboxTemplateVersion"] {
+        answer(&server, &format!("SandboxService/{method}"), 200, json!({})).await;
+    }
+    let sandbox = format!(r#"{{"sandboxId":"{ID}"}}"#);
+    for words in [
+        vec![
+            "sandbox",
+            "template",
+            "publish",
+            ID,
+            "--repository",
+            "https://git.example/a",
+            "--ref",
+            "v1",
+            "--devcontainer-path",
+            ".devcontainer/a.json",
+            "--replace-oldest-unused",
+        ],
+        vec!["sandbox", "template", "publish", ID, "--sandbox", &sandbox],
+        vec![
+            "sandbox",
+            "template",
+            "create",
+            "agent",
+            "--class",
+            "computer",
+            "--vcpus",
+            "2",
+            "--memory-gib",
+            "4",
+            "--repository",
+            "https://git.example/a",
+        ],
+    ] {
+        let (code, out) = run(&api, &words).await;
+        assert_eq!(code, 0, "{words:?}: {out}");
+    }
+
+    let publish = sent(&server, "PublishSandboxTemplateVersion").await;
+    assert_eq!(
+        publish[0]["repository"],
+        json!({"url": "https://git.example/a", "ref": "v1", "devcontainerPath": ".devcontainer/a.json"})
+    );
+    assert_eq!(publish[0]["replaceOldestUnused"], true);
+    assert_eq!(publish[1]["sandbox"], json!({"sandboxId": ID}));
+    for body in &publish {
+        assert!(
+            body.get("image").is_none() && body.get("dockerfile").is_none(),
+            "{body}"
+        );
+    }
+    let create = &sent(&server, "CreateSandboxTemplate").await[0];
+    assert_eq!(
+        create["repository"],
+        json!({"url": "https://git.example/a"})
+    );
+    assert!(create.get("image").is_none(), "{create}");
+}
+
+#[tokio::test]
 async fn sandbox_flags_become_the_apis_request() {
     let (server, api) = server().await;
     for method in [
@@ -1138,6 +1200,13 @@ async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
         format!("sandbox template publish {ID}"),
         format!("sandbox template publish {ID} --image a --dockerfile b"),
         "sandbox template build a --vcpus 1 --memory-gib 2".to_string(),
+        format!("sandbox template publish {ID} --ref main --image a"),
+        format!("sandbox template publish {ID} --ref main --dockerfile b"),
+        format!("sandbox template publish {ID} --repository https://git.example/a --image a"),
+        format!("sandbox template publish {ID} --repository https://git.example/a --dockerfile b"),
+        "sandbox template create a --vcpus 1 --memory-gib 2 --repository https://git.example/a --archive b/c"
+            .to_string(),
+        "sandbox template create a --vcpus 1 --memory-gib 2 --devcontainer-path a.json".to_string(),
     ] {
         let args: Vec<&str> = words.split(' ').collect();
         let (code, out) = run(&api, &args).await;
