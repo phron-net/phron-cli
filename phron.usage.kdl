@@ -1409,6 +1409,7 @@ FAILED_PRECONDITION also while an attached File System cannot be used (the
 message names it).
 """#
         flag --start-fresh help="Only for a Sandbox whose state_reason is FILES_LOST: start it again as it was when you created it. What you did in it since then is lost. It keeps its id, access token and addresses. Without it, such a Sandbox is FAILED_PRECONDITION. Ignored for any other."
+        flag --from-disk help="Only for a Sandbox with `resume_from_disk_available`: start it from its files alone. What ran in memory is gone for good: it boots anew. Phron does not vouch for files saved before `saved_state_refused_before`, so check them. Without it, such a Sandbox is FAILED_PRECONDITION. Ignored for any other. Nothing starts a Sandbox this way but this request."
         arg <SANDBOX_ID> help=""
     }
     cmd fork help="Copies a Sandbox into count new Sandboxes, from 1 to 20, that each normally continue from the source's memory, processes and files; after an upgrade on Phron's side a copy can start with the files only" {

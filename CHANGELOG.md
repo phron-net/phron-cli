@@ -4,6 +4,7 @@
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - `sandbox template create` and `sandbox template publish-version` take `--sandbox '{"sandboxId": …}'`: a version from a Devbox (a Sandbox of the computer class), its disk in place of an image. A new template of this kind takes `--class computer`.
+- `sandbox resume --from-disk true` starts a Devbox that cannot resume from its saved memory from its files alone, where `resumeFromDiskAvailable` is true.
 - A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
 - `sandbox get` shows the attached File Systems, those whose folder does not answer (`disconnectedFileSystemIds`), and the File System that kept the last resume or pause from being done.
