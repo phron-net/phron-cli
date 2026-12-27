@@ -2,7 +2,7 @@
 
 ## 0.25.0
 
-- Built on `github.com/phron-net/api` vX.Y.Z.
+- Built on `github.com/phron-net/api` v0.166.0.
 - `sandbox template create` and `sandbox template publish-version` take `--sandbox '{"sandboxId": …}'`: a version from a Devbox (a Sandbox of the computer class), its disk in place of an image. A new template of this kind takes `--class computer`.
 - A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
 - `sandbox file-systems ID --file-system …` replaces the list of a paused Sandbox, and `--detach-all` empties it. `sandbox fork --read-only-file-system ID` gives the copies that File System read-only.
