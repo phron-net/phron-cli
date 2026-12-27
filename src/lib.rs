@@ -2,6 +2,7 @@
 
 mod account;
 mod answer;
+mod checkout;
 mod client;
 mod commands;
 mod descriptors;
@@ -12,6 +13,7 @@ mod login;
 mod ops;
 mod sandbox;
 mod sessions;
+mod ssh_config;
 mod tunnel;
 
 pub use answer::run;

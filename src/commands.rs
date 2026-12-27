@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 
 use crate::account;
 use crate::answer;
+use crate::checkout;
 use crate::client::{Api, error, unconfirmed, usage};
 use crate::descriptors::{Field, Kind, Method, methods};
 use crate::guard;
@@ -217,6 +218,11 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
                 .action(ArgAction::SetTrue)
                 .help("Restart it hard: power off at once, then on"),
         );
+    }
+    if op.rpc == checkout::CREATE {
+        for given in checkout::args() {
+            spec = spec.with_arg(given);
+        }
     }
     if method.tier == Tier::Destructive {
         spec = spec.with_arg(
@@ -495,6 +501,11 @@ async fn run(
         guard::check(op.rpc, &request)?;
     }
     let hard = op.rpc == guard::REBOOT && switch("force");
+    let checkout = if op.rpc == checkout::CREATE {
+        checkout::Checkout::read(&context.args)?
+    } else {
+        None
+    };
     let preview_only = context.dry_run() && method.tier != Tier::Read && !show;
     // Refused before anything is sent: a change must not be made and then reported as failed.
     let cut = answer::Cut::of(&method, &context, preview_only || show)?;
@@ -546,11 +557,19 @@ async fn run(
             Value::String(uuid::Uuid::new_v4().to_string()),
         );
     }
+    // A private repository's token is stored before the Sandbox exists, so no program in it can be there first.
+    let workspace = request.get("workspaceId").cloned();
+    if let Some(checkout) = &checkout {
+        checkout.store_token(&api, workspace.as_ref()).await?;
+    }
     let mut response = if guard::is_paged(op.rpc, &request) {
         guard::all_pages(&api, op.rpc, request).await?
     } else {
         api.call(op.rpc, &Value::Object(request)).await?
     };
+    if let Some(checkout) = &checkout {
+        checkout.clone_into(&api, &mut response).await?;
+    }
     // The API leaves an empty list out; whoever reads the answer is told there is one, and that it is empty.
     if let Some(object) = response.as_object_mut() {
         for list in &method.lists {

@@ -9,6 +9,11 @@
 - `filesystem delete` is refused while a Sandbox has the File System attached, a paused one included.
 - A Sandbox with a File System starts from the template's disk without its saved memory, so the start takes longer.
 
+## 0.24.0
+
+- New `phron sandbox ssh-config ID`: writes an entry of `~/.ssh/config` for a Sandbox, so `ssh` and an editor's remote mode (VS Code Remote-SSH, Cursor, JetBrains Gateway) reach it by a name. A port forward to the Sandbox's own `localhost` is offered to a Sandbox created on or after 2026-12-27.
+- `phron sandbox create --checkout URL` clones a repository into the new Sandbox. For a private one on github.com, `--checkout-token-env VARIABLE` stores the token as a Workspace Secret; it never enters the Sandbox.
+
 ## 0.23.0
 
 - A Sandbox of the code class can have a disk of up to 40 GiB for each vCPU, at most 320 GiB.
