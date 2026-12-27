@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- A Sandbox of the code class can have 16 vCPUs with 32, 48 or 64 GiB of memory, and a disk of up to 176 GiB.
+- A Computer Sandbox can have a larger disk than its size includes (`--disk-gib`), and comes with 8 vCPUs and 32 GiB.
+
 ## 0.21.0
 
 - `phron sandbox create`, `template create` and `template build` take `--disk-gib`: the disk of a Sandbox, 4 to 22 GiB for each vCPU. Left out, a template's disk is 4 GiB and a Sandbox has its template's. A Computer Sandbox's disk comes with its size.

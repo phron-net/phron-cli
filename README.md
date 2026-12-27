@@ -136,7 +136,7 @@ phron sandbox metrics "$ID" --since 24h
 phron sandbox delete "$ID" --yes
 ```
 
-A Sandbox of the code class has 1, 2, 4 or 8 vCPUs with 2, 3 or 4 GiB of memory for each, and a disk of 4 to 22 GiB for each vCPU. It takes its template's size unless you give `--vcpus` and `--memory-gib`, and its template's disk unless you also give `--disk-gib` (a disk larger than the vCPUs allow is cut to the largest they allow). A template's disk is 4 GiB unless `template create` or `template build` names another. The whole disk is billed while the Sandbox runs. A Computer Sandbox comes in the sizes `phron sandbox quota` lists, with its disk.
+A Sandbox of the code class has 1, 2, 4, 8 or 16 vCPUs with 2, 3 or 4 GiB of memory for each, and a disk of 4 to 22 GiB for each vCPU, at most 176 GiB. It takes its template's size unless you give `--vcpus` and `--memory-gib`, and its template's disk unless you also give `--disk-gib` (a disk larger than the vCPUs allow is cut to the largest they allow). A template's disk is 4 GiB unless `template create` or `template build` names another. The whole disk is billed while the Sandbox runs. A Computer Sandbox comes in the sizes `phron sandbox quota` lists, each with a disk included. `--disk-gib` gives it a larger one, up to 33 GiB for each vCPU and 160 GiB, never less than the included one; the GiB above the included disk are billed while it runs.
 
 ```sh
 phron sandbox create builder --template <template id> --vcpus 4 --memory-gib 8 --disk-gib 40
