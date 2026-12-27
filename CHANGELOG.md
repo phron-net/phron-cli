@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.24.0
+## 0.25.0
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
