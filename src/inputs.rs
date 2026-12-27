@@ -27,9 +27,19 @@ pub const BUILD_LOG: &str = "SandboxService/GetSandboxTemplateBuildLog";
 /// The largest Dockerfile the API takes.
 const DOCKERFILE_BYTES: usize = 64 * 1024;
 
-/// The help of a flag whose field comment does not say enough.
+/// The idempotency key of a call that makes something: `phron` fills it in when it is left out.
+pub const REQUEST_ID: &str = "request_id";
+
+/// What `--dry-run` shows for a request ID that is left out: the ID is made when the request is sent.
+pub const REQUEST_ID_TO_COME: &str = "<a new UUID>";
+
+/// The help of a flag whose field comment does not say enough, or does not hold on the command line.
 pub fn help(rpc: &str, field: &str) -> Option<&'static str> {
     match (rpc, field) {
+        // The API's comment says "Required", which a command line is not: see [`REQUEST_ID`].
+        (_, REQUEST_ID) => Some(
+            "A UUID for this attempt. Left out, phron makes a new one; give your own and send it again unchanged to make a retry safe.",
+        ),
         (TEMPLATE_CREATE, "sandbox") => Some(
             "A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image; the template then takes --class computer. JSON with: sandboxId (--schema describes them)",
         ),

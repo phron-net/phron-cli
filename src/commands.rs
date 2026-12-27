@@ -272,6 +272,11 @@ fn view(method: &Method) -> Vec<TableColumn> {
     columns
 }
 
+/// Whether the operation takes a request ID and the command line gave none.
+fn lacks_request_id(method: &Method, request: &Map<String, Value>) -> bool {
+    method.fields.iter().any(|f| f.name == inputs::REQUEST_ID) && !request.contains_key("requestId")
+}
+
 /// The id of a field's argument, kept apart from the framework's own ids.
 fn arg_id(field: &Field) -> String {
     format!("field_{}", field.name)
@@ -377,7 +382,9 @@ fn request_schema(method: &Method, op: Op) -> Value {
             .shape
             .clone()
             .unwrap_or_else(|| json!({ "type": kind }));
-        property["description"] = json!(field.help);
+        property["description"] = json!(
+            inputs::help(op.rpc, &field.name).map_or_else(|| field.help.clone(), str::to_string)
+        );
         if let Kind::Enum(choices) = &field.kind {
             property["enum"] = choices.iter().map(|(typed, _)| typed.clone()).collect();
         }
@@ -512,6 +519,9 @@ async fn run(
     let cut = answer::Cut::of(&method, &context, preview_only || show)?;
     if preview_only {
         inputs::redact(&mut request);
+        if lacks_request_id(&method, &request) {
+            request.insert("requestId".to_string(), json!(inputs::REQUEST_ID_TO_COME));
+        }
         let mut preview = json!({
             "dry_run": true,
             "method": op.rpc,
@@ -552,7 +562,7 @@ async fn run(
         return Ok(CommandResult::new(cut.apply(started)?));
     }
     // The idempotency key of a call that makes something, when the caller has none of their own.
-    if method.fields.iter().any(|f| f.name == "request_id") && !request.contains_key("requestId") {
+    if lacks_request_id(&method, &request) {
         request.insert(
             "requestId".to_string(),
             Value::String(uuid::Uuid::new_v4().to_string()),

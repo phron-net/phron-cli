@@ -285,6 +285,31 @@ async fn a_call_that_makes_something_carries_an_idempotency_key() {
 }
 
 #[tokio::test]
+async fn a_dry_run_shows_that_an_idempotency_key_will_be_made() {
+    let (server, api) = server().await;
+    let create = ["workspace", "create", "entity-a", "--dry-run"];
+    let (code, out) = run(&api, &create).await;
+    assert_eq!(code, 0, "{out}");
+    let shown: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        shown["data"]["request"]["requestId"], "<a new UUID>",
+        "{out}"
+    );
+
+    // One that is given is shown as it is.
+    let (code, out) = run(&api, &[&create[..], &["--request-id", ID]].concat()).await;
+    assert_eq!(code, 0, "{out}");
+    let shown: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(shown["data"]["request"]["requestId"], ID, "{out}");
+    assert!(calls(&server).await.is_empty());
+
+    // Its help and its schema say the same, and that it may be left out.
+    let (code, out) = run(&api, &["workspace", "create", "--schema"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Left out, phron makes a new one"), "{out}");
+}
+
+#[tokio::test]
 async fn schema_describes_a_command_without_calling_anything() {
     let (server, api) = server().await;
     let (code, out) = run(&api, &["server", "delete", "--schema"]).await;

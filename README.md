@@ -94,7 +94,7 @@ phron server get web --fields server.id,server.state
 
 `--yes` guards against mistakes, it is not a permission. To limit what an agent can do, give it its own API client with a Role that allows only that.
 
-**Repeating a call.** A command that makes something sends a `requestId`, a new one each time. Give your own with `--request-id` to make a retry safe.
+**Repeating a call.** A command that makes something sends a `requestId`, a new one each time it is left out. Give your own with `--request-id` to make a retry safe. `--dry-run` shows `<a new UUID>` where one is to be made.
 
 ## Nothing is cleared by leaving a value out
 

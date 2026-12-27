@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.1
+
+- The help of `--request-id` says that `phron` makes an ID when the flag is left out (it said "Required"), and `--dry-run` shows that one will be made.
+
 ## 0.27.0
 
 - `sandbox template create` and `sandbox template publish` take a public Git repository's `devcontainer.json` as `--repository URL`, with `--ref REF` and `--devcontainer-path PATH`, for a computer class template. These replace `--repository` as JSON.
