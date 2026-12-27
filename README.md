@@ -165,7 +165,7 @@ phron sandbox template create my-agent --archive my-bucket/image.tar --vcpus 2 -
 phron sandbox template publish <template id> --archive my-bucket/image.tar
 ```
 
-A computer class template can start from the `devcontainer.json` of a public Git repository:
+A computer class template can start from the `devcontainer.json` of a Git repository (for a private one, add `--repository-secret NAME`, a Workspace Secret that holds its token):
 
 ```sh
 phron sandbox template create my-devbox --repository https://github.com/example/app --class computer --vcpus 2 --memory-gib 4

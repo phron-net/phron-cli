@@ -1027,6 +1027,8 @@ async fn a_template_version_comes_from_a_repository_or_a_devbox() {
             "v1",
             "--devcontainer-path",
             ".devcontainer/a.json",
+            "--repository-secret",
+            "GITHUB",
             "--replace-oldest-unused",
         ],
         vec!["sandbox", "template", "publish", ID, "--sandbox", &sandbox],
@@ -1052,7 +1054,7 @@ async fn a_template_version_comes_from_a_repository_or_a_devbox() {
     let publish = sent(&server, "PublishSandboxTemplateVersion").await;
     assert_eq!(
         publish[0]["repository"],
-        json!({"url": "https://git.example/a", "ref": "v1", "devcontainerPath": ".devcontainer/a.json"})
+        json!({"url": "https://git.example/a", "ref": "v1", "devcontainerPath": ".devcontainer/a.json", "secret": "GITHUB"})
     );
     assert_eq!(publish[0]["replaceOldestUnused"], true);
     assert_eq!(publish[1]["sandbox"], json!({"sandboxId": ID}));

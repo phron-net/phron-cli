@@ -137,15 +137,15 @@ fn archive() -> Arg {
     )
 }
 
-/// A public repository in place of an image, and what of it is built. clap lets a `requires` pass when the argument it
-/// names conflicts with a given one, so `--ref` and `--devcontainer-path` name the other sources too.
-fn repository() -> [Arg; 3] {
+/// A repository in place of an image, and what of it is built. clap lets a `requires` pass when the argument it names
+/// conflicts with a given one, so `--ref`, `--devcontainer-path` and `--repository-secret` name the other sources too.
+fn repository() -> [Arg; 4] {
     let others = ["image", "archive", "field_sandbox"];
     [
         flag(
             "repository",
             "URL",
-            "A public Git repository whose devcontainer.json is built into the image, as its https:// clone URL, instead of --image; for a computer class template",
+            "A Git repository whose devcontainer.json is built into the image, as its https:// clone URL, instead of --image; for a computer class template",
         ),
         flag(
             "ref",
@@ -158,6 +158,13 @@ fn repository() -> [Arg; 3] {
             "devcontainer-path",
             "PATH",
             "The devcontainer.json to build, relative to the root of --repository; .devcontainer/devcontainer.json, else .devcontainer.json, when left out",
+        )
+        .requires("repository")
+        .conflicts_with_all(others),
+        flag(
+            "repository-secret",
+            "NAME",
+            "For a private --repository: the Workspace Secret that holds its token, with the repository's host among its domains",
         )
         .requires("repository")
         .conflicts_with_all(others),
@@ -305,8 +312,8 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                     .conflicts_with_all(["archive", "repository", "field_sandbox"]),
             );
             args.push(archive().conflicts_with_all(["repository", "field_sandbox"]));
-            let [url, git_ref, path] = repository();
-            args.extend([url.conflicts_with("field_sandbox"), git_ref, path]);
+            let [url, git_ref, path, secret] = repository();
+            args.extend([url.conflicts_with("field_sandbox"), git_ref, path, secret]);
             args.extend(
                 registry().map(|arg| {
                     arg.conflicts_with_all(["archive", "repository", "field_sandbox"])
@@ -328,11 +335,12 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 dockerfile().conflicts_with_all(["repository", "field_sandbox"]),
                 archive().conflicts_with_all(["dockerfile", "repository", "field_sandbox"]),
             ];
-            let [url, git_ref, path] = repository();
+            let [url, git_ref, path, secret] = repository();
             args.extend([
                 url.conflicts_with("field_sandbox"),
                 git_ref.conflicts_with("dockerfile"),
                 path.conflicts_with("dockerfile"),
+                secret.conflicts_with("dockerfile"),
             ]);
             args.extend(registry().map(|arg| arg.conflicts_with_all(others)));
             args
@@ -631,6 +639,9 @@ fn repository_source(url: &str, args: &Map<String, Value>) -> Value {
     }
     if let Some(path) = given(args, "devcontainer-path") {
         repository["devcontainerPath"] = json!(path);
+    }
+    if let Some(name) = given(args, "repository-secret") {
+        repository["secret"] = json!(name);
     }
     repository
 }

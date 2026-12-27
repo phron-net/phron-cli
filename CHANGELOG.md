@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.0
+
+- `sandbox template create` and `sandbox template publish` take `--repository-secret NAME` with `--repository`, for a private repository: the Workspace Secret that holds its token.
+
 ## 0.27.1
 
 - The help of `--request-id` says that `phron` makes an ID when the flag is left out (it said "Required"), and `--dry-run` shows that one will be made.
