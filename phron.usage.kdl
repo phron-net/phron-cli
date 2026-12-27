@@ -1115,6 +1115,9 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
             flag --sandbox help="A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image; the template then takes --class computer. JSON with: sandboxId (--schema describes them)" {
                 arg <JSON>
             }
+            flag --repository help="A repository's devcontainer.json, in place of `image`, for a computer class template. JSON with: devcontainerPath, ref, url (--schema describes them)" {
+                arg <JSON>
+            }
             flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own is one only when saved from a Devbox with --sandbox)" {
                 arg <class> {
                     choices code computer
@@ -1210,9 +1213,13 @@ deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
             flag --sandbox help="A version from a Devbox (a Sandbox of the computer class): its disk, in place of an image. JSON with: sandboxId (--schema describes them)" {
                 arg <JSON>
             }
+            flag --repository help="For a computer class template. JSON with: devcontainerPath, ref, url (--schema describes them)" {
+                arg <JSON>
+            }
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
+            flag --replace-oldest-unused help="What happens when the template already keeps 20 versions. Off by default: the publish is refused. On: the oldest version that nothing uses is removed first, and its stored image is no longer billed. A version is in use while a Sandbox made from it exists or a template saved from such a Sandbox holds it, and the newest published version is never removed. When no version can be removed, the publish is refused."
             flag --image help="The OCI image the version boots from, such as ghcr.io/example/agent:1.4" {
                 arg <REF>
             }
