@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0
 
 - `sandbox template create` and `sandbox template publish` take a public Git repository's `devcontainer.json` as `--repository URL`, with `--ref REF` and `--devcontainer-path PATH`, for a computer class template. These replace `--repository` as JSON.
 - Fixed: `--sandbox` on `sandbox template create` and `sandbox template publish` was refused for want of `--image`.
