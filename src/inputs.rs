@@ -151,15 +151,25 @@ fn template_settings() -> Vec<Arg> {
         choice(
             "class",
             ["code", "computer"],
-            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel, not available yet)",
+            "code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own cannot be one)",
         ),
         number(
             "vcpus",
             "N",
-            "Virtual CPUs of the Sandboxes that start from the template",
+            "Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4, 8 or 16",
         )
         .required(true),
-        number("memory-gib", "N", "Memory in GiB of those Sandboxes").required(true),
+        number(
+            "memory-gib",
+            "N",
+            "Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU",
+        )
+        .required(true),
+        number(
+            "disk-gib",
+            "N",
+            "Disk in GiB of those Sandboxes, 4 to 22 for each vCPU, at most 176; 4 when left out",
+        ),
         number(
             "idle-timeout",
             "SECONDS",
@@ -181,15 +191,21 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "vcpus",
                 "N",
-                "Virtual CPUs; with --memory-gib, instead of the template's size",
+                "Virtual CPUs, 1, 2, 4, 8 or 16; with --memory-gib, instead of the template's size",
             )
             .requires("memory-gib"),
             number(
                 "memory-gib",
                 "N",
-                "Memory in GiB; with --vcpus, instead of the template's size",
+                "Memory in GiB, 2, 3 or 4 for each vCPU; with --vcpus, instead of the template's size",
             )
             .requires("vcpus"),
+            number(
+                "disk-gib",
+                "N",
+                "Disk in GiB, 4 to 22 for each vCPU, at most 176 (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out",
+            )
+            .requires_all(["vcpus", "memory-gib"]),
             file_system().conflicts_with("field_without_file_systems"),
         ],
         FILE_SYSTEMS => vec![
@@ -392,7 +408,11 @@ pub fn redact(request: &mut Map<String, Value>) {
 }
 
 fn size(args: &Map<String, Value>) -> Value {
-    json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") })
+    let mut size = json!({ "vcpus": args.get("vcpus"), "memoryGib": args.get("memory-gib") });
+    if let Some(disk) = args.get("disk-gib") {
+        size["diskGib"] = disk.clone();
+    }
+    size
 }
 
 /// Every `--file-system`, or `None` when there is none.

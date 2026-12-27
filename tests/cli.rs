@@ -906,7 +906,7 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
         "--vcpus",
         "1",
         "--memory-gib",
-        "1",
+        "2",
         "--class",
         "computer",
         "--idle-timeout",
@@ -966,7 +966,7 @@ async fn a_template_takes_its_password_from_a_file_and_its_dockerfile_from_its_p
             "--vcpus",
             "1",
             "--memory-gib",
-            "1",
+            "2",
         ],
     )
     .await;
@@ -997,7 +997,7 @@ async fn sandbox_flags_become_the_apis_request() {
     }
     for words in [
         format!(
-            "sandbox create agent-1 --template {ID} --location fsn --vcpus 2 --memory-gib 4 --idle-timeout 60"
+            "sandbox create agent-1 --template {ID} --location fsn --vcpus 2 --memory-gib 4 --disk-gib 20 --idle-timeout 60"
         ),
         format!("sandbox fork {ID}"),
         format!(
@@ -1012,7 +1012,10 @@ async fn sandbox_flags_become_the_apis_request() {
     }
     let create = &sent(&server, "CreateSandbox").await[0];
     assert_eq!(create["templateId"], ID);
-    assert_eq!(create["size"], json!({"vcpus": 2, "memoryGib": 4}));
+    assert_eq!(
+        create["size"],
+        json!({"vcpus": 2, "memoryGib": 4, "diskGib": 20})
+    );
     assert_eq!(create["idleTimeoutSeconds"], 60);
     assert_eq!(sent(&server, "ForkSandbox").await[0]["count"], 1);
     assert_eq!(
@@ -1121,6 +1124,7 @@ async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
     for words in [
         "sandbox create a --location fsn".to_string(),
         format!("sandbox create a --template {ID} --location fsn --vcpus 2"),
+        format!("sandbox create a --template {ID} --location fsn --disk-gib 20"),
         format!("sandbox fork {ID} --count 21"),
         format!("sandbox timeouts {ID} --yes"),
         format!("sandbox timeouts {ID} --idle-timeout 60"),
@@ -1133,7 +1137,7 @@ async fn a_sandbox_operation_written_wrongly_reaches_no_api() {
         format!("sandbox stable-name {ID} my-agent --auth api-key --rotate-token"),
         format!("sandbox template publish {ID}"),
         format!("sandbox template publish {ID} --image a --dockerfile b"),
-        "sandbox template build a --vcpus 1 --memory-gib 1".to_string(),
+        "sandbox template build a --vcpus 1 --memory-gib 2".to_string(),
     ] {
         let args: Vec<&str> = words.split(' ').collect();
         let (code, out) = run(&api, &args).await;

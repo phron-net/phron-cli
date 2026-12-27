@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0
+## 0.23.0
 
 - Built on `github.com/phron-net/api` vX.Y.Z.
 - A Code Sandbox can use your File Systems: `--file-system ID:PATH[:ro]` (repeat for up to 4) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-file-systems` on `sandbox create` attaches none, whatever the template names.
@@ -8,6 +8,19 @@
 - `sandbox get` shows the attached File Systems, those whose folder does not answer (`disconnectedFileSystemIds`), and the File System that kept the last resume or pause from being done.
 - `filesystem delete` is refused while a Sandbox has the File System attached, a paused one included.
 - A Sandbox with a File System starts from the template's disk without its saved memory, so the start takes longer.
+
+## 0.22.0
+
+- A Sandbox of the code class can have 16 vCPUs with 32, 48 or 64 GiB of memory, and a disk of up to 176 GiB.
+- A Computer Sandbox can have a larger disk than its size includes (`--disk-gib`), and comes with 8 vCPUs and 32 GiB.
+
+## 0.21.0
+
+- `phron sandbox create`, `template create` and `template build` take `--disk-gib`: the disk of a Sandbox, 4 to 22 GiB for each vCPU. Left out, a template's disk is 4 GiB and a Sandbox has its template's. A Computer Sandbox's disk comes with its size.
+
+## 0.20.0
+
+- `phron sandbox quota` lists the sizes a Computer Sandbox comes in, with the disk and the price of each (public API v0.152.0).
 
 ## 0.19.1
 
