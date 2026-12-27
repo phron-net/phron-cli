@@ -171,9 +171,13 @@ phron sandbox scp "$ID:notes.txt" .
 rsync -e "phron sandbox ssh" -r ./src "$ID:src"
 ```
 
+`phron sandbox ssh-config <sandbox id> --name box` writes an entry of `~/.ssh/config`, so that `ssh box`, VS Code Remote-SSH, Cursor and JetBrains Gateway reach the Sandbox; `--remove` takes it away.
+
+`phron sandbox create <name> --template <template id> --checkout https://github.com/your-org/your-repo` clones the repository into the new Sandbox. For a private one, `--checkout-token-env GITHUB_TOKEN` first stores the token in that variable as the Workspace Secret `GITHUB`: Phron adds it to requests to `github.com` on their way out, and it never enters the Sandbox.
+
 `exec` prints the command's output as it comes and exits with the command's status; `--cwd DIR` and `--env NAME=VALUE` set its directory and variables. `files` also has `ls`, `stat`, `download`, `mkdir`, `mv`, `rm` and `watch`. A relative path starts in the Sandbox's home directory. `exec` and `files` need a Role that may act on the Sandbox.
 
-`ssh` and `scp` run your system's `ssh` and `scp` over the API. The Sandbox's host key is read from the API and checked; host key checking is never switched off. With no login named, the Sandbox picks its default account. Port and agent forwarding are not offered. An open connection ends within a minute when your access ends (a role change, or the API client deleted); a new client secret does not end it, so delete a client whose secret leaked.
+`ssh` and `scp` run your system's `ssh` and `scp` over the API. The Sandbox's host key is read from the API and checked; host key checking is never switched off. With no login named, the Sandbox picks its default account. A port forward (`-L`, `-D`) reaches the Sandbox's own `localhost` and nothing else; remote and agent forwarding are not offered. An open connection ends within a minute when your access ends (a role change, or the API client deleted); a new client secret does not end it, so delete a client whose secret leaked.
 
 An open SSH connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together, and each `ssh`, `scp` or `rsync` takes one. A paused Sandbox is not woken: resume it first. A session ends when the Sandbox pauses or is deleted, when your access ends, after 12 hours, or when the API restarts; the command prints which.
 

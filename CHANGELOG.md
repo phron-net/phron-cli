@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+
+- New `phron sandbox ssh-config ID`: writes an entry of `~/.ssh/config` for a Sandbox, so `ssh` and an editor's remote mode (VS Code Remote-SSH, Cursor, JetBrains Gateway) reach it by a name. A port forward to the Sandbox's own `localhost` is offered to a Sandbox created on or after 2026-12-28.
+- `phron sandbox create --checkout URL` clones a repository into the new Sandbox. For a private one on github.com, `--checkout-token-env VARIABLE` stores the token as a Workspace Secret; it never enters the Sandbox.
+
 ## 0.22.0
 
 - A Sandbox of the code class can have 16 vCPUs with 32, 48 or 64 GiB of memory, and a disk of up to 176 GiB.

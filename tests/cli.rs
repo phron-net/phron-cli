@@ -1149,3 +1149,106 @@ async fn a_sandbox_command_says_what_it_takes() {
     }
     assert!(!out.contains("\"--value\""), "{out}");
 }
+
+#[tokio::test]
+async fn ssh_config_writes_one_entry_and_takes_it_away_again() {
+    let (server, api) = server().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/sandboxes/{ID}/ssh/host-key")))
+        .respond_with(ResponseTemplate::new(200).set_body_string("ssh-ed25519 AAAAC3Nz\n"))
+        .mount(&server)
+        .await;
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("config");
+    std::fs::write(&file, "Host *\n  User someone\n").unwrap();
+    let file_arg = file.to_str().unwrap();
+
+    for _ in 0..2 {
+        let (code, out) = run(
+            &api,
+            &[
+                "sandbox",
+                "ssh-config",
+                ID,
+                "--name",
+                "box",
+                "--file",
+                file_arg,
+            ],
+        )
+        .await;
+        assert_eq!(code, 0, "{out}");
+    }
+    let config = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(config.matches("Host box\n").count(), 1, "{config}");
+    assert!(
+        config.contains(&format!("ssh-proxy --sandbox {ID}\n")),
+        "{config}"
+    );
+    assert!(config.contains("  StrictHostKeyChecking yes\n"), "{config}");
+    assert!(config.ends_with("Host *\n  User someone\n"), "{config}");
+    let known_hosts = directory
+        .path()
+        .join("phron")
+        .join(format!("{ID}.known_hosts"));
+    assert_eq!(
+        std::fs::read_to_string(&known_hosts).unwrap(),
+        format!("{ID} ssh-ed25519 AAAAC3Nz\n")
+    );
+
+    let (code, out) = run(
+        &api,
+        &["sandbox", "ssh-config", ID, "--remove", "--file", file_arg],
+    )
+    .await;
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "Host *\n  User someone\n"
+    );
+    assert!(!known_hosts.exists());
+}
+
+#[tokio::test]
+async fn a_checkout_stores_the_token_before_the_sandbox_and_keeps_the_sandbox_it_cannot_clone_into()
+{
+    let (server, api) = server().await;
+    answer(
+        &server,
+        "SandboxService/CreateWorkspaceSecret",
+        200,
+        json!({}),
+    )
+    .await;
+    answer(
+        &server,
+        "SandboxService/CreateSandbox",
+        200,
+        json!({"sandbox": {"id": ID, "state": "SANDBOX_STATE_PAUSED"}}),
+    )
+    .await;
+    let (code, out) = run(
+        &api,
+        &[
+            "sandbox",
+            "create",
+            "box",
+            "--template",
+            ID,
+            "--checkout",
+            "https://github.com/o/r",
+            "--checkout-token-env",
+            "PATH",
+        ],
+    )
+    .await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("was created and is kept"), "{out}");
+    let calls = calls(&server).await;
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(calls[0].0.ends_with("CreateWorkspaceSecret"), "{calls:?}");
+    assert_eq!(calls[0].1["domains"], json!(["github.com"]));
+    assert!(calls[0].1["value"].as_str().unwrap().starts_with("Basic "));
+    assert!(calls[1].0.ends_with("CreateSandbox"), "{calls:?}");
+    assert!(calls[1].1.get("checkout").is_none(), "{calls:?}");
+}

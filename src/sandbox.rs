@@ -1,4 +1,4 @@
-//! `phron sandbox exec`, `files`, `ssh` and `scp`: what is run in a Sandbox, its files, and the system's ssh and scp to it.
+//! `phron sandbox exec`, `files`, `ssh`, `scp` and `ssh-config`: what is run in a Sandbox, its files, and ssh to it.
 //! These are the commands that are not one operation of the API each. A Sandbox operation of the public API has its
 //! command in [`crate::ops`] like every other operation.
 
@@ -27,7 +27,7 @@ const PROCESS: &str = "process.Process";
 const FILESYSTEM: &str = "filesystem.Filesystem";
 /// The login when the caller names none. ssh would send the local user's name, which a Sandbox does not have; this name
 /// asks the Sandbox for its default account.
-const DEFAULT_LOGIN: &str = "phron-default";
+pub(crate) const DEFAULT_LOGIN: &str = "phron-default";
 const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 /// The most of an answer that is read as a host key or a refusal.
 const HOST_KEY_ANSWER: usize = 4 * 1024;
@@ -48,7 +48,12 @@ pub fn with_resume_hint(sentence: &str, id: &str) -> String {
 
 /// The commands directly under `phron sandbox`.
 pub fn commands(api: Api) -> Vec<RuntimeCommandSpec> {
-    vec![exec(api.clone()), ssh(api.clone()), scp(api)]
+    vec![
+        exec(api.clone()),
+        ssh(api.clone()),
+        scp(api.clone()),
+        crate::ssh_config::command(api),
+    ]
 }
 
 /// The commands of `phron sandbox files`.
@@ -66,7 +71,7 @@ pub fn file_commands(api: Api) -> Vec<RuntimeCommandSpec> {
     ]
 }
 
-fn spec(name: &str, short: &str, tier: Tier) -> CommandSpec {
+pub(crate) fn spec(name: &str, short: &str, tier: Tier) -> CommandSpec {
     CommandSpec::new(name, short)
         .with_system("phron")
         .no_auth(true)
@@ -75,7 +80,7 @@ fn spec(name: &str, short: &str, tier: Tier) -> CommandSpec {
 }
 
 /// A command whose answer is printed as every other command's is.
-fn answering<F, Fut>(spec: CommandSpec, run: F) -> RuntimeCommandSpec
+pub(crate) fn answering<F, Fut>(spec: CommandSpec, run: F) -> RuntimeCommandSpec
 where
     F: Fn(CommandContext) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = cli_engine::Result<Value>> + Send + 'static,
@@ -94,7 +99,7 @@ fn changed(mut columns: Vec<TableColumn>) -> Vec<TableColumn> {
     columns
 }
 
-fn column(field: &str, header: &str) -> TableColumn {
+pub(crate) fn column(field: &str, header: &str) -> TableColumn {
     TableColumn::new(field, header).hide_when_empty(true)
 }
 
@@ -118,7 +123,7 @@ fn entry_view() -> Vec<TableColumn> {
     vec![column("entry", "Entry").nested(columns)]
 }
 
-fn id_arg() -> Arg {
+pub(crate) fn id_arg() -> Arg {
     Arg::new("sandbox")
         .required(true)
         .value_name("ID")
@@ -129,7 +134,7 @@ fn path_arg(id: &'static str, name: &'static str, help: &'static str) -> Arg {
     Arg::new(id).required(true).value_name(name).help(help)
 }
 
-fn sandbox_id(args: &Map<String, Value>) -> cli_engine::Result<String> {
+pub(crate) fn sandbox_id(args: &Map<String, Value>) -> cli_engine::Result<String> {
     let id = text(args, "sandbox");
     if is_id(&id) {
         Ok(id)
@@ -194,7 +199,7 @@ fn exec(api: Api) -> RuntimeCommandSpec {
 }
 
 /// The process to start: the command, the directory it starts in when one is named, and its variables.
-fn process_config(
+pub(crate) fn process_config(
     argv: &[String],
     cwd: Option<&Value>,
     env: &[String],
@@ -221,7 +226,7 @@ fn env_pairs(pairs: &[String]) -> cli_engine::Result<BTreeMap<String, String>> {
 }
 
 /// Starts `process` with no standard input, carries its output to `stdout` and `stderr`, and gives its exit status.
-async fn run_process<O: Write + Send, E: Write + Send>(
+pub(crate) async fn run_process<O: Write + Send, E: Write + Send>(
     envd: &Envd,
     process: Value,
     stdout: &mut O,
@@ -593,7 +598,7 @@ fn passed_arg(help: &'static str) -> Arg {
 fn ssh(api: Api) -> RuntimeCommandSpec {
     let spec = spec("ssh", "Run ssh to a Sandbox, with its host key checked", Tier::Mutate)
         .with_long(
-            "phron sandbox ssh [ssh options] [user@]ID [-- ssh options] [command]\n\nRuns your system's ssh over the API. The Sandbox's host key is read from the API and checked. With no login named, the Sandbox picks its default account. Port and agent forwarding are not offered. For rsync: rsync -e \"phron sandbox ssh\" SRC ID:PATH\n\nAn open connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together. A paused Sandbox is not woken: resume it first. An open connection ends within a minute when your access ends; a new client secret does not end it, so delete a client whose secret leaked.",
+            "phron sandbox ssh [ssh options] [user@]ID [-- ssh options] [command]\n\nRuns your system's ssh over the API. The Sandbox's host key is read from the API and checked. With no login named, the Sandbox picks its default account. A port forward (-L, -D, -W) reaches the Sandbox's own localhost and nothing else; remote and agent forwarding are not offered. For an editor's remote mode, see `phron sandbox ssh-config`. For rsync: rsync -e \"phron sandbox ssh\" SRC ID:PATH\n\nAn open connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together. A paused Sandbox is not woken: resume it first. An open connection ends within a minute when your access ends; a new client secret does not end it, so delete a client whose secret leaked.",
         )
         .with_arg(passed_arg("Options of ssh, [user@]ID, then the command to run"));
     session(spec, move |context| {
@@ -648,7 +653,7 @@ impl SshLine {
 
 /// The options that reach the Sandbox and trust only its host key. They come first: ssh takes the first value of an
 /// option, so neither the caller's options nor a configuration file can switch the check off.
-fn pin_options(program: &str, id: &str, known_hosts: &str) -> Vec<String> {
+pub(crate) fn pin_options(program: &str, id: &str, known_hosts: &str) -> Vec<String> {
     [
         proxy_command(program, &format!("--sandbox {id}")),
         format!("UserKnownHostsFile=\"{}\"", known_hosts.replace('%', "%%")),
@@ -764,7 +769,7 @@ async fn pin_host_key(api: &Api, id: &str) -> cli_engine::Result<TempPath> {
 }
 
 /// `GET /sandboxes/{id}/ssh/host-key`: one `ssh-ed25519` line, or the refusal's sentence.
-async fn host_key(api: &Api, id: &str) -> cli_engine::Result<String> {
+pub(crate) async fn host_key(api: &Api, id: &str) -> cli_engine::Result<String> {
     let mut response = api.get(&format!("/sandboxes/{id}/ssh/host-key")).await?;
     let status = response.status();
     let mut body = Vec::new();

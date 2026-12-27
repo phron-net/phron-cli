@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, devbox/ssh-config]
   pull_request:
 
 permissions:
