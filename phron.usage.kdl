@@ -1112,6 +1112,9 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
+            flag --sandbox help="A Sandbox's disk, in place of `image`. JSON with: sandboxId (--schema describes them)" {
+                arg <JSON>
+            }
             flag --class help="code (a user-space kernel, the default) or computer (a virtual machine with its own kernel; a template of your own cannot be one)" {
                 arg <class> {
                     choices code computer
@@ -1204,6 +1207,9 @@ version are not changed. New Sandboxes start from the newest PUBLISHED
 version unless they name another. FAILED_PRECONDITION while the template is
 deleted; PERMISSION_DENIED for a ready template, which only Phron changes.
 """#
+            flag --sandbox help="JSON with: sandboxId (--schema describes them)" {
+                arg <JSON>
+            }
             flag --request-id help="A UUID the caller makes up for this attempt and sends again unchanged on a retry. Required." {
                 arg <request-id>
             }
