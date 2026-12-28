@@ -559,7 +559,7 @@ fn variables(args: &Map<String, Value>) -> cli_engine::Result<Option<Value>> {
             _ => return Err(usage(format!("--env is NAME=VALUE, not {variable:?}"))),
         }
     }
-    Ok((!env.is_empty()).then(|| Value::Object(env)))
+    Ok((!env.is_empty()).then_some(Value::Object(env)))
 }
 
 fn local_file(path: &str) -> cli_engine::Result<Vec<u8>> {
