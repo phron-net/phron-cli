@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+- `sandbox get` and `sandbox list` show when a resume that is under way was asked (`resumeStartedAt`), and on a paused Sandbox when its last resume failed (`resumeFailedAt`).
+- The help of `sandbox files read` says how to read a file longer than 1 MiB.
+- Built on the API's v0.177.0.
+
 ## 0.29.0
 
 - A Sandbox of the code class with 16 vCPUs can have a disk of up to 640 GiB: 40 GiB for each vCPU at every size.
