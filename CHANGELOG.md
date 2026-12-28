@@ -3,6 +3,9 @@
 ## 0.28.0
 
 - `sandbox template create` and `sandbox template publish` take `--repository-secret NAME` with `--repository`, for a private repository: the Workspace Secret that holds its token.
+- `sandbox run` runs a shell command in a Sandbox and answers what it wrote, `sandbox files read` reads a file of it and `sandbox files write` writes files or a tar archive into it. `run` and `files write` need `--yes`.
+- The help of `sandbox delete` says that the name of a deleted Sandbox is free for another of the Workspace.
+- Built on the API's v0.175.0.
 
 ## 0.27.1
 

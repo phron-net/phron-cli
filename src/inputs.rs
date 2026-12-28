@@ -4,6 +4,8 @@
 use std::io::Read as _;
 use std::time::{Duration, SystemTime};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, value_parser};
 use serde_json::{Map, Value, json};
@@ -18,6 +20,8 @@ const FILE_SYSTEMS: &str = "SandboxService/SetSandboxFileSystems";
 const PORT_ACCESS: &str = "SandboxService/SetSandboxPortAccess";
 const STABLE_NAME: &str = "SandboxService/SetSandboxStableName";
 const METRICS: &str = "SandboxService/GetSandboxMetrics";
+const RUN: &str = "SandboxService/RunSandboxCommand";
+const WRITE_FILES: &str = "SandboxService/WriteSandboxFiles";
 const SECRET: &str = "SandboxService/CreateWorkspaceSecret";
 const TEMPLATE_CREATE: &str = "SandboxService/CreateSandboxTemplate";
 const TEMPLATE_BUILD: &str = "SandboxService/BuildSandboxTemplate";
@@ -58,6 +62,9 @@ pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
     if rpc == FORK && field == "read_only_file_system_ids" {
         return Some("read-only-file-system");
     }
+    if rpc == RUN && field == "working_directory" {
+        return Some("cwd");
+    }
     if rpc == SECRET {
         return match field {
             "header_name" => Some("header"),
@@ -91,6 +98,8 @@ pub fn replaced(rpc: &str) -> &'static [&'static str] {
         EGRESS => &["policy"],
         FILE_SYSTEMS => &["file_systems"],
         SECRET => &["value"],
+        RUN => &["env"],
+        WRITE_FILES => &["files", "archive"],
         TEMPLATE_CREATE => &["settings", "image", "archive", "repository"],
         TEMPLATE_BUILD => &["settings", "dockerfile"],
         TEMPLATE_PUBLISH => &["image", "dockerfile", "archive", "repository"],
@@ -303,6 +312,29 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             )
             .required(true),
         ],
+        RUN => vec![
+            flag(
+                "env",
+                "NAME=VALUE",
+                "A variable for the command; repeat for more",
+            )
+            .action(ArgAction::Append),
+        ],
+        WRITE_FILES => vec![
+            flag(
+                "file",
+                "LOCAL=PATH",
+                "A file of this computer and where it goes in the Sandbox, such as ./main.py=app/main.py; repeat for more",
+            )
+            .action(ArgAction::Append)
+            .required_unless_present("archive-file"),
+            flag(
+                "archive-file",
+                "PATH",
+                "A tar or tar.gz archive to unpack into --directory, instead of --file",
+            )
+            .conflicts_with("file"),
+        ],
         // `field_sandbox` is the flag of the request's own `sandbox` field, a source like the others.
         TEMPLATE_CREATE => {
             let mut args = template_settings();
@@ -441,6 +473,21 @@ pub fn complete(
             let path = given(args, "value-file").unwrap_or_default();
             request.insert("value".to_string(), Value::String(secret_file(path)?));
         }
+        RUN => {
+            if let Some(env) = variables(args)? {
+                request.insert("env".to_string(), env);
+            }
+        }
+        WRITE_FILES => {
+            if let Some(path) = given(args, "archive-file") {
+                request.insert(
+                    "archive".to_string(),
+                    json!(STANDARD.encode(local_file(path)?)),
+                );
+            } else {
+                request.insert("files".to_string(), files(args)?);
+            }
+        }
         TEMPLATE_CREATE => {
             request.insert("settings".to_string(), settings(args)?);
             if let Some(url) = given(args, "repository") {
@@ -490,6 +537,47 @@ fn size(args: &Map<String, Value>) -> Value {
         size["diskGib"] = disk.clone();
     }
     size
+}
+
+/// Every value of a flag that can be repeated.
+fn typed<'a>(args: &'a Map<String, Value>, name: &str) -> Vec<&'a str> {
+    match args.get(name) {
+        Some(Value::Array(all)) => all.iter().filter_map(Value::as_str).collect(),
+        Some(one) => one.as_str().into_iter().collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Every `--env NAME=VALUE`, or `None` when there is none.
+fn variables(args: &Map<String, Value>) -> cli_engine::Result<Option<Value>> {
+    let mut env = Map::new();
+    for variable in typed(args, "env") {
+        match variable.split_once('=') {
+            Some((name, value)) if !name.is_empty() => {
+                env.insert(name.to_string(), json!(value));
+            }
+            _ => return Err(usage(format!("--env is NAME=VALUE, not {variable:?}"))),
+        }
+    }
+    Ok((!env.is_empty()).then(|| Value::Object(env)))
+}
+
+fn local_file(path: &str) -> cli_engine::Result<Vec<u8>> {
+    std::fs::read(path).map_err(|e| usage(format!("cannot read {path}: {e}")))
+}
+
+/// Every `--file LOCAL=PATH`, with the local file's content. The first `=` ends LOCAL.
+fn files(args: &Map<String, Value>) -> cli_engine::Result<Value> {
+    typed(args, "file")
+        .into_iter()
+        .map(|pair| match pair.split_once('=') {
+            Some((local, path)) if !local.is_empty() && !path.is_empty() => {
+                Ok(json!({ "path": path, "data": STANDARD.encode(local_file(local)?) }))
+            }
+            _ => Err(usage(format!("--file is LOCAL=PATH, not {pair:?}"))),
+        })
+        .collect::<cli_engine::Result<Vec<_>>>()
+        .map(Value::Array)
 }
 
 /// Every `--file-system`, or `None` when there is none.

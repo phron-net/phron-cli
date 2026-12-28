@@ -922,6 +922,46 @@ settings from the guest, where cloud-init configured it.
 }
 cmd sandbox help="Sandboxes: create, pause and delete them, run commands, work with files and connect with SSH" {
     cmd files help="A Sandbox's files" {
+        cmd read help="Reads one file of a running Sandbox, at most 1 MiB a call" {
+            long_help #"""
+Reads one file of a running Sandbox, at most 1 MiB a call.
+A longer file is read in several calls with offset. Refused as
+RunSandboxCommand is.
+"""#
+            flag --request-offset help="The byte to start at." {
+                arg <request-offset>
+            }
+            flag --max-bytes help="The most bytes to return: 1 to 1,048,576; 1 MiB when unset." {
+                arg <max-bytes>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+            arg <SANDBOX_ID> help=""
+            arg <PATH> help="Absolute, or relative to the account's home folder."
+        }
+        cmd write help="Writes files into a running Sandbox: a list of files, or a tar archive (optionally gzip-compressed) that is unpacked there" {
+            long_help #"""
+Writes files into a running Sandbox: a list of files, or a
+tar archive (optionally gzip-compressed) that is unpacked there. A file that
+exists is replaced, and missing folders are made. One call takes at most
+2,000 files, 16 MiB of content once unpacked, and a request of 4 MiB.
+
+The files are not written as one step: when the call fails, some can be
+written already. Refused as RunSandboxCommand is.
+"""#
+            flag --directory help="The folder relative paths start at. Empty is the account's home folder." {
+                arg <directory>
+            }
+            flag --file help="A file of this computer and where it goes in the Sandbox, such as ./main.py=app/main.py; repeat for more" var=#true {
+                arg "<LOCAL=PATH>"
+            }
+            flag --archive-file help="A tar or tar.gz archive to unpack into --directory, instead of --file" {
+                arg <PATH>
+            }
+            flag --yes help="Do it without asking"
+            arg <SANDBOX_ID> help=""
+        }
         cmd ls help="List a directory in a Sandbox" {
             flag --depth help="How many levels to list, 1 to 16; 1 lists the directory's own entries" default="1" {
                 arg <N>
@@ -1480,9 +1520,9 @@ running time and its kept state stops at the delete; the data it sends to
 the internet is still billed. The response carries the Sandbox in state DELETING; deleting
 a Sandbox that is already DELETING or DELETED answers the Sandbox as it is, so
 the call is idempotent. From the delete on, the Sandbox is no longer listed
-(see ListSandboxes) and no longer counts against a quota; its name stays
-taken until it is DELETED. A quarantined Sandbox is read-only to its customer, so
-its delete is FAILED_PRECONDITION until Phron releases it.
+(see ListSandboxes) and no longer counts against a quota, and its name is free
+for another Sandbox of the Workspace. A quarantined Sandbox is read-only to its
+customer, so its delete is FAILED_PRECONDITION until Phron releases it.
 """#
         flag --yes help="Do it without asking"
         arg <SANDBOX_ID> help=""
@@ -1664,6 +1704,32 @@ only detaches is accepted whatever the state of those it keeps.
         }
         flag --detach-all help="Detach every File System; no file in them is deleted"
         arg <SANDBOX_ID> help=""
+    }
+    cmd run help="Runs a shell command line in a running Sandbox, waits for it to end and returns what it wrote" {
+        long_help #"""
+Runs a shell command line in a running Sandbox, waits for
+it to end and returns what it wrote. The command runs under /bin/sh as the
+template's account, with stdin closed. When timeout_seconds pass first, the
+shell is killed and timed_out is set; processes it started itself can keep
+running. For work that takes longer, start it in the background with its
+output in a file, and read the file later.
+
+FAILED_PRECONDITION while the Sandbox is not running. A call never resumes a
+paused Sandbox. RESOURCE_EXHAUSTED when too many commands, file calls,
+terminals and SSH connections are open at once.
+"""#
+        flag --cwd help="The folder the command starts in. Empty is the account's home folder." {
+            arg <cwd>
+        }
+        flag --timeout-seconds help="From 1 to 50; 30 when unset." {
+            arg <timeout-seconds>
+        }
+        flag --env help="A variable for the command; repeat for more" var=#true {
+            arg "<NAME=VALUE>"
+        }
+        flag --yes help="Do it without asking"
+        arg <SANDBOX_ID> help=""
+        arg <COMMAND> help="The command line, as /bin/sh reads it. At most 64 KiB."
     }
     cmd exec help="Run a command in a Sandbox, print its output as it comes and exit with its status" {
         long_help #"""

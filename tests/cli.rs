@@ -815,6 +815,47 @@ async fn sent(server: &MockServer, method: &str) -> Vec<Value> {
 }
 
 #[tokio::test]
+async fn a_command_and_files_go_to_the_api_as_typed() {
+    let (server, api) = server().await;
+    let id = "0190f0a0-0000-7000-8000-000000000000";
+    for method in ["RunSandboxCommand", "ReadSandboxFile", "WriteSandboxFiles"] {
+        answer(&server, &format!("SandboxService/{method}"), 200, json!({})).await;
+    }
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), "hi\n").unwrap();
+    let pair = format!("{}=app/hi.txt", file.path().to_str().unwrap());
+
+    let run_it = [
+        "sandbox", "run", id, "ls -la", "--cwd", "/tmp", "--env", "A=b=c", "--yes",
+    ];
+    let (code, out) = run(&api, &run_it).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "RunSandboxCommand").await[0];
+    assert_eq!(body["command"], "ls -la");
+    assert_eq!(body["workingDirectory"], "/tmp");
+    assert_eq!(body["env"], json!({"A": "b=c"}));
+
+    let (code, out) = run(&api, &["sandbox", "files", "read", id, "app/hi.txt"]).await;
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        sent(&server, "ReadSandboxFile").await[0]["path"],
+        "app/hi.txt"
+    );
+
+    let write = ["sandbox", "files", "write", id, "--file", &pair, "--yes"];
+    let (code, out) = run(&api, &write).await;
+    assert_eq!(code, 0, "{out}");
+    let body = &sent(&server, "WriteSandboxFiles").await[0];
+    assert_eq!(
+        body["files"],
+        json!([{"path": "app/hi.txt", "data": "aGkK"}])
+    );
+
+    let (code, out) = run(&api, &["sandbox", "files", "write", id, "--yes"]).await;
+    assert_eq!(code, 2, "{out}");
+}
+
+#[tokio::test]
 async fn a_secrets_value_comes_from_a_file_and_is_never_printed() {
     let (server, api) = server().await;
     let file = tempfile::NamedTempFile::new().unwrap();

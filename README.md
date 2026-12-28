@@ -193,6 +193,14 @@ rsync -e "phron sandbox ssh" -r ./src "$ID:src"
 
 `exec` prints the command's output as it comes and exits with the command's status; `--cwd DIR` and `--env NAME=VALUE` set its directory and variables. `files` also has `ls`, `stat`, `download`, `mkdir`, `mv`, `rm` and `watch`. A relative path starts in the Sandbox's home directory. `exec` and `files` need a Role that may act on the Sandbox.
 
+`run`, `files read` and `files write` do the same through Phron's API, for a script: each is one call that answers when it is done. `run` answers the output and the exit code of a shell command that takes at most 50 seconds; `read` answers at most 1 MiB; `write` takes files of this computer or a tar archive, up to 4 MiB a call. `run` and `write` need `--yes`.
+
+```sh
+phron sandbox run "$ID" 'ls -la' --yes
+phron sandbox files write "$ID" --file ./main.py=app/main.py --yes
+phron sandbox files read "$ID" app/main.py
+```
+
 `ssh` and `scp` run your system's `ssh` and `scp` over the API. The Sandbox's host key is read from the API and checked; host key checking is never switched off. With no login named, the Sandbox picks its default account. A port forward (`-L`, `-D`) reaches the Sandbox's own `localhost` and nothing else; remote and agent forwarding are not offered. An open connection ends within a minute when your access ends (a role change, or the API client deleted); a new client secret does not end it, so delete a client whose secret leaked.
 
 An open SSH connection counts as use: a Sandbox with a forgotten session keeps running, and is billed, for up to 12 hours. A Sandbox has 4 places for terminals and SSH connections together, and each `ssh`, `scp` or `rsync` takes one. A paused Sandbox is not woken: resume it first. A session ends when the Sandbox pauses or is deleted, when your access ends, after 12 hours, or when the API restarts; the command prints which.
