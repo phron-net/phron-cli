@@ -3,6 +3,7 @@
 ## 0.29.0
 
 - A Sandbox of the code class with 16 vCPUs can have a disk of up to 640 GiB: 40 GiB for each vCPU at every size.
+- Built on the API's v0.176.0.
 
 ## 0.28.0
 
