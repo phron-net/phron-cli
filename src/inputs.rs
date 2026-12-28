@@ -234,7 +234,7 @@ fn template_settings() -> Vec<Arg> {
         number(
             "disk-gib",
             "N",
-            "Disk in GiB of those Sandboxes, 4 to 40 for each vCPU, at most 320; 4 when left out",
+            "Disk in GiB of those Sandboxes, 4 to 40 for each vCPU; 4 when left out",
         ),
         number(
             "idle-timeout",
@@ -269,7 +269,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "disk-gib",
                 "N",
-                "Disk in GiB, 4 to 40 for each vCPU, at most 320 (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out",
+                "Disk in GiB, 4 to 40 for each vCPU (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out",
             )
             .requires_all(["vcpus", "memory-gib"]),
             file_system().conflicts_with("field_without_file_systems"),

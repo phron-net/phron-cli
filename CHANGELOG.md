@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0
+
+- A Sandbox of the code class with 16 vCPUs can have a disk of up to 640 GiB: 40 GiB for each vCPU at every size.
+
 ## 0.28.0
 
 - `sandbox template create` and `sandbox template publish` take `--repository-secret NAME` with `--repository`, for a private repository: the Workspace Secret that holds its token.
