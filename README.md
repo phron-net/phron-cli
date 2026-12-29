@@ -166,6 +166,16 @@ phron sandbox private-networks "$ID" --detach-all
 phron sandbox get "$ID" --output json   # the addresses a Server's own firewall must allow
 ```
 
+Servers and Sandboxes on an attached network can also connect into the Sandbox, on the TCP ports it accepts (at most 16; none until you name one). `sandbox get` then shows the Sandbox's `ipv4Address` there:
+
+```sh
+phron sandbox private-network-ports "$ID" "$NET" --port 5432     # replaces the whole list
+phron sandbox private-network-ports "$ID" "$NET" --close-all
+phron sandbox timeouts "$ID" --wake-on-private-network-connection false --yes
+```
+
+Anything on the network, other Sandboxes included, can connect to those ports without a token, so protect the app with a password. The app must listen on IPv4 or on all addresses, and does not see the caller's address. A connection wakes a paused Sandbox unless you turn that off, and a running Sandbox is billed, so a health check keeps it running. Ports 25, 80, 465 and 49983 cannot be accepted: port 80 belongs to the Sandbox itself, so serve an app that would use it on another port, such as 8080. There is no charge for accepting connections.
+
 The Sandbox's egress policy applies to the network too: under `--default deny`, allow the range with a `--rule`, such as `allow=10.0.0.0/24,5432`. A Phron API Key cannot attach a network itself, but a Sandbox it creates from a template is attached to the template's networks.
 
 A secret's value and a registry password are read from a file (`-` is standard input), never from the command line:

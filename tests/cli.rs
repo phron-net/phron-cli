@@ -1290,6 +1290,49 @@ async fn private_networks_are_typed_once_each() {
 }
 
 #[tokio::test]
+async fn accepted_ports_are_replaced_as_a_whole_and_the_wake_switch_is_a_timeout_setting() {
+    let (server, api) = server().await;
+    answer(
+        &server,
+        "SandboxService/SetSandboxPrivateNetworkPorts",
+        200,
+        json!({}),
+    )
+    .await;
+    answer(&server, "SandboxService/SetSandboxTimeouts", 200, json!({})).await;
+    for words in [
+        format!("sandbox private-network-ports {ID} net --port 5432 --port 8000"),
+        format!("sandbox private-network-ports {ID} net --close-all"),
+        format!("sandbox timeouts {ID} --wake-on-private-network-connection false --yes"),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 0, "{words}: {out}");
+    }
+    let set = sent(&server, "SetSandboxPrivateNetworkPorts").await;
+    assert_eq!(
+        set[0],
+        json!({"sandboxId": ID, "privateNetworkId": "net", "ports": [5432, 8000]})
+    );
+    assert_eq!(
+        set[1],
+        json!({"sandboxId": ID, "privateNetworkId": "net", "ports": []})
+    );
+    assert_eq!(
+        sent(&server, "SetSandboxTimeouts").await[0]["wakeOnPrivateNetworkConnection"],
+        false
+    );
+
+    // Nothing named is not "close everything".
+    let (code, _) = run(&api, &["sandbox", "private-network-ports", ID, "net"]).await;
+    assert_eq!(code, 2);
+    assert_eq!(
+        sent(&server, "SetSandboxPrivateNetworkPorts").await.len(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn a_sandbox_create_asks_for_a_tier_only_when_one_is_named() {
     let (server, api) = server().await;
     answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;

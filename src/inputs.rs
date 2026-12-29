@@ -18,6 +18,7 @@ const TIMEOUTS: &str = "SandboxService/SetSandboxTimeouts";
 const EGRESS: &str = "SandboxService/SetSandboxEgressPolicy";
 const FILE_SYSTEMS: &str = "SandboxService/SetSandboxFileSystems";
 const PRIVATE_NETWORKS: &str = "SandboxService/SetSandboxPrivateNetworks";
+const NETWORK_PORTS: &str = "SandboxService/SetSandboxPrivateNetworkPorts";
 const PORT_ACCESS: &str = "SandboxService/SetSandboxPortAccess";
 const STABLE_NAME: &str = "SandboxService/SetSandboxStableName";
 const METRICS: &str = "SandboxService/GetSandboxMetrics";
@@ -62,6 +63,9 @@ pub fn renamed(rpc: &str, field: &str) -> Option<&'static str> {
     }
     if rpc == FORK && field == "read_only_file_system_ids" {
         return Some("read-only-file-system");
+    }
+    if rpc == NETWORK_PORTS && field == "ports" {
+        return Some("port");
     }
     if rpc == RUN && field == "working_directory" {
         return Some("cwd");
@@ -304,6 +308,14 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 .conflicts_with("private-network")
                 .help("Detach every Private Network"),
         ],
+        // The list given replaces the whole one; `--port` is the request's own field.
+        NETWORK_PORTS => vec![
+            Arg::new("close-all")
+                .long("close-all")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("field_ports")
+                .help("Accept no port from this Private Network"),
+        ],
         EGRESS => vec![
             choice(
                 "default",
@@ -450,6 +462,14 @@ pub fn complete(
                 }
             };
         }
+        NETWORK_PORTS => {
+            if !request.contains_key("ports") {
+                if args.get("close-all").and_then(Value::as_bool) != Some(true) {
+                    return Err(usage("give the whole new list with --port, or --close-all"));
+                }
+                request.insert("ports".to_string(), json!([]));
+            }
+        }
         FORK => {
             let count = request.entry("count").or_insert_with(|| json!(1));
             if !count.as_i64().is_some_and(|n| (1..=20).contains(&n)) {
@@ -461,10 +481,11 @@ pub fn complete(
                 "idleTimeoutSeconds",
                 "maxLifetimeSeconds",
                 "pausedRetentionSeconds",
+                "wakeOnPrivateNetworkConnection",
             ];
             if !timeouts.iter().any(|field| request.contains_key(*field)) {
                 return Err(usage(
-                    "give --idle-timeout, --max-lifetime, --paused-retention or a combination",
+                    "give --idle-timeout, --max-lifetime, --paused-retention, --wake-on-private-network-connection or a combination",
                 ));
             }
         }

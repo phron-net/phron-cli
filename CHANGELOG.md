@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+- Connections into a Sandbox over a Private Network: `sandbox private-network-ports SANDBOX NETWORK --port N` (repeat, at most 16) replaces the TCP ports the Sandbox accepts from that network, `--close-all` closes them. Servers and Sandboxes on the network then connect to the address `sandbox get` shows as `ipv4Address`.
+- `sandbox timeouts` takes `--wake-on-private-network-connection true|false`: whether such a connection wakes a paused Sandbox (on by default).
+- Built on the API's v0.184.0.
+
 ## 0.33.0
 
 - `--disk-gib` of a `code` Sandbox or template can be 2 GiB (it was 4 or more). Left out, it is still 4.
