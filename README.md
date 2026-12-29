@@ -149,6 +149,12 @@ phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared
 phron sandbox file-systems "$ID" --file-system "$FS:/shared:ro"   # a paused Sandbox
 ```
 
+A Devbox (a Sandbox from the `computer` template) can run on the Performance tier, which has faster processors and its own price, in Germany. The tier is chosen here and never changes:
+
+```sh
+phron sandbox create machine-1 --template <computer template id> --vcpus 4 --memory-gib 8 --cpu performance
+```
+
 A Sandbox can be attached to up to 4 Private Networks of its Workspace and Location, and then reaches the Servers on them by their private addresses, over TCP and UDP. Up to 250 Mbit/s each way for one Sandbox, and up to 500 Mbit/s for all the Sandboxes on a network together. Several Sandboxes may have to share 250 Mbit/s. Ports 25 and 465 are closed towards a Private Network too, for TCP and UDP, whatever the policy; port 587 follows the policy. The list is replaced as a whole, on a running or paused Sandbox. After a detach, new connections are refused and open ones are closed within about 10 seconds; if Phron cannot check an open connection, it can take up to 10 minutes.
 
 To attach, replace the list, or detach:

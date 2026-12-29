@@ -1290,6 +1290,27 @@ async fn private_networks_are_typed_once_each() {
 }
 
 #[tokio::test]
+async fn a_sandbox_create_asks_for_a_tier_only_when_one_is_named() {
+    let (server, api) = server().await;
+    answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;
+    let create = ["sandbox", "create", "agent-1", "--template", ID];
+    for tier in [None, Some("performance"), Some("standard")] {
+        let mut args = create.to_vec();
+        args.extend(tier.iter().flat_map(|tier| ["--cpu", *tier]));
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 0, "{tier:?}: {out}");
+    }
+    let sent = sent(&server, "CreateSandbox").await;
+    assert_eq!(sent[0].get("cpu"), None);
+    assert_eq!(sent[1]["cpu"], json!("SANDBOX_CPU_PERFORMANCE"));
+    assert_eq!(sent[2]["cpu"], json!("SANDBOX_CPU_STANDARD"));
+
+    let mut unknown = create.to_vec();
+    unknown.extend(["--cpu", "fastest"]);
+    assert_eq!(run(&api, &unknown).await.0, 2);
+}
+
+#[tokio::test]
 async fn a_sandbox_create_without_a_location_sends_none() {
     let (server, api) = server().await;
     answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;

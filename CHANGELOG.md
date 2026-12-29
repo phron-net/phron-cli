@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.0
+
+- `sandbox create` takes `--cpu performance`: a Devbox (a Sandbox from a computer class template) on the Performance tier, which has faster processors and its own price. It is offered in Germany, and it is fixed for the life of the Sandbox. Left out, the Sandbox runs on the Standard tier.
+- `sandbox get` and `sandbox list` show the tier (`cpu`).
+- Built on the API's v0.180.0.
+
 ## 0.31.0
 
 - A Sandbox can be attached to up to 4 Private Networks and reach the Servers on them: `--private-network ID` (repeat for more) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-private-networks` on `sandbox create` attaches none, whatever the template names.
