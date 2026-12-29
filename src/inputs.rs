@@ -238,7 +238,7 @@ fn template_settings() -> Vec<Arg> {
         number(
             "vcpus",
             "N",
-            "Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4, 8 or 16",
+            "Virtual CPUs of the Sandboxes that start from the template: 1, 2, 4, 8, 16 or 24",
         )
         .required(true),
         number(
@@ -274,7 +274,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "vcpus",
                 "N",
-                "Virtual CPUs, 1, 2, 4, 8 or 16; with --memory-gib, instead of the template's size",
+                "Virtual CPUs, 1, 2, 4, 8, 16 or 24; with --memory-gib, instead of the template's size",
             )
             .requires("memory-gib"),
             number(

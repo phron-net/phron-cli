@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.0
+
+- A `code` Sandbox or template can have 24 vCPUs, with 48, 72 or 96 GiB of memory.
+
 ## 0.34.0
 
 - Connections into a Sandbox over a Private Network: `sandbox private-network-ports SANDBOX NETWORK --port N` (repeat, at most 16) replaces the TCP ports the Sandbox accepts from that network, `--close-all` closes them. Servers and Sandboxes on the network then connect to the address `sandbox get` shows as `ipv4Address`.
