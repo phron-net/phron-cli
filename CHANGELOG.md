@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.0
+
+- `sandbox get` shows `stoppedUnexpectedlyAt` for 7 days after a Sandbox stopped unexpectedly, and `filesAsOf` when its files are older than that stop, or `filesMayBeMissing` when some of the latest changes may be gone.
+- Built on the API's v0.188.0.
+
 ## 0.35.0
 
 - A `code` Sandbox or template can have 24 vCPUs, with 48, 72 or 96 GiB of memory.
