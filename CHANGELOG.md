@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+- `--disk-gib` of a `code` Sandbox or template can be 2 GiB (it was 4 or more). Left out, it is still 4.
+- File Systems are now called Shared File Systems in the help. The command and flag names stay.
+- A Sandbox from a `computer` class template is called a Devbox in the help.
+
 ## 0.32.0
 
 - `sandbox create` takes `--cpu performance`: a Devbox (a Sandbox from a computer class template) on the Performance tier, which has faster processors and its own price. It is offered in Germany, and it is fixed for the life of the Sandbox. Left out, the Sandbox runs on the Standard tier.

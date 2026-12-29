@@ -204,7 +204,7 @@ fn file_system() -> Arg {
     flag(
         "file-system",
         "ID:PATH[:ro]",
-        "A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4.",
+        "A Shared File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4.",
     )
     .action(ArgAction::Append)
 }
@@ -246,7 +246,7 @@ fn template_settings() -> Vec<Arg> {
         number(
             "disk-gib",
             "N",
-            "Disk in GiB of those Sandboxes, 4 to 40 for each vCPU; 4 when left out",
+            "Disk in GiB of those Sandboxes, 2 to 40 for each vCPU; 4 when left out",
         ),
         number(
             "idle-timeout",
@@ -282,7 +282,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             number(
                 "disk-gib",
                 "N",
-                "Disk in GiB, 4 to 40 for each vCPU (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out",
+                "Disk in GiB, 2 to 40 for each vCPU (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out",
             )
             .requires_all(["vcpus", "memory-gib"]),
             file_system().conflicts_with("field_without_file_systems"),
@@ -294,7 +294,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 .long("detach-all")
                 .action(ArgAction::SetTrue)
                 .conflicts_with("file-system")
-                .help("Detach every File System; no file in them is deleted"),
+                .help("Detach every Shared File System; no file in them is deleted"),
         ],
         PRIVATE_NETWORKS => vec![
             private_network(),

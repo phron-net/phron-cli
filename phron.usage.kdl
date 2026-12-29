@@ -26,7 +26,7 @@ Exit status: 0 on success, 1 on a refusal or an error, 2 on a command written wr
     commitment-order  Commitment orders
     cost              What Workspaces cost
     custom-os         Custom operating systems
-    file-system       File Systems
+    file-system       Shared File Systems
     ipv4              IPv4 addresses
     load-balancer     Load balancers
     location          Server locations
@@ -333,8 +333,8 @@ billing. Servers created from it keep their own disks. Idempotent.
         arg <CUSTOM_OPERATING_SYSTEM_ID> help=""
     }
 }
-cmd file-system help="File Systems" {
-    cmd mount help="A File System's mounts on Servers" {
+cmd file-system help="Shared File Systems" {
+    cmd mount help="A Shared File System's mounts on Servers" {
         cmd attach help="Mounts the File System on a Server at a path" {
             long_help #"""
 Mounts the File System on a Server at a path. The Server must
@@ -1167,7 +1167,7 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
             flag --memory-gib help="Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU" required=#true {
                 arg <N>
             }
-            flag --disk-gib help="Disk in GiB of those Sandboxes, 4 to 40 for each vCPU; 4 when left out" {
+            flag --disk-gib help="Disk in GiB of those Sandboxes, 2 to 40 for each vCPU; 4 when left out" {
                 arg <N>
             }
             flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
@@ -1178,7 +1178,7 @@ SandboxFileSystem. NOT_FOUND for a File System the Workspace does not have.
                     choices allow deny
                 }
             }
-            flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
+            flag --file-system help="A Shared File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
                 arg "<ID:PATH[:ro]>"
             }
             flag --private-network help="A Private Network whose Servers the Sandbox reaches by their private addresses; repeat for more, at most 4." var=#true {
@@ -1236,7 +1236,7 @@ Requests repeat and conflict as in CreateSandboxTemplate.
             flag --memory-gib help="Memory in GiB of those Sandboxes: 2, 3 or 4 for each vCPU" required=#true {
                 arg <N>
             }
-            flag --disk-gib help="Disk in GiB of those Sandboxes, 4 to 40 for each vCPU; 4 when left out" {
+            flag --disk-gib help="Disk in GiB of those Sandboxes, 2 to 40 for each vCPU; 4 when left out" {
                 arg <N>
             }
             flag --idle-timeout help="Seconds without activity before those Sandboxes are paused; 600 when left out" {
@@ -1247,7 +1247,7 @@ Requests repeat and conflict as in CreateSandboxTemplate.
                     choices allow deny
                 }
             }
-            flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
+            flag --file-system help="A Shared File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
                 arg "<ID:PATH[:ro]>"
             }
             flag --private-network help="A Private Network whose Servers the Sandbox reaches by their private addresses; repeat for more, at most 4." var=#true {
@@ -1441,10 +1441,10 @@ rule.
         flag --memory-gib help="Memory in GiB, 2, 3 or 4 for each vCPU; with --vcpus, instead of the template's size" {
             arg <N>
         }
-        flag --disk-gib help="Disk in GiB, 4 to 40 for each vCPU (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out" {
+        flag --disk-gib help="Disk in GiB, 2 to 40 for each vCPU (a Computer Sandbox: its size's included disk or more, to 33 for each vCPU, at most 160); with --vcpus and --memory-gib; the template's when left out" {
             arg <N>
         }
-        flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
+        flag --file-system help="A Shared File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
             arg "<ID:PATH[:ro]>"
         }
         flag --private-network help="A Private Network whose Servers the Sandbox reaches by their private addresses; repeat for more, at most 4." var=#true {
@@ -1715,10 +1715,10 @@ or is being resumed, and, for a list that adds or changes one, when a File
 System of it is in another Location or is not ACTIVE or DEGRADED. A list that
 only detaches is accepted whatever the state of those it keeps.
 """#
-        flag --file-system help="A File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
+        flag --file-system help="A Shared File System and the folder the Sandbox sees it in, such as <id>:/data; add :ro to refuse writes there; repeat for more, at most 4." var=#true {
             arg "<ID:PATH[:ro]>"
         }
-        flag --detach-all help="Detach every File System; no file in them is deleted"
+        flag --detach-all help="Detach every Shared File System; no file in them is deleted"
         arg <SANDBOX_ID> help=""
     }
     cmd private-networks help="Replaces the list of Private Networks a Sandbox is attached to as a whole; an empty list detaches it from all" {

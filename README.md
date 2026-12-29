@@ -50,7 +50,7 @@ Each command signs in once, and the sign-in takes 30 requests a minute from one 
 | `server` | Servers: create, power, resize, back up, delete; console, screen, `ssh` and `scp` |
 | `signup`, `login`, `logout`, `api-key` | Your account and its Phron API keys |
 | `ipv4`, `private-network`, `ssh-key`, `custom-os` | What a Server uses |
-| `file-system`, `load-balancer`, `storage` | File Systems, load balancers, Object Storage |
+| `file-system`, `load-balancer`, `storage` | Shared File Systems, load balancers, Object Storage |
 | `workspace`, `cost` | Workspaces, their limits and what they cost |
 | `audit-log` | Who did what to your Servers and Sandboxes, and when |
 | `os`, `location`, `commitment-order` | Operating systems, Locations, commitment orders |
@@ -136,13 +136,13 @@ phron sandbox metrics "$ID" --since 24h
 phron sandbox delete "$ID" --yes
 ```
 
-A Sandbox of the code class has 1, 2, 4, 8 or 16 vCPUs with 2, 3 or 4 GiB of memory for each, and a disk of 4 to 40 GiB for each vCPU. It takes its template's size unless you give `--vcpus` and `--memory-gib`, and its template's disk unless you also give `--disk-gib` (a disk larger than the vCPUs allow is cut to the largest they allow). A template's disk is 4 GiB unless `template create` or `template build` names another. The whole disk is billed while the Sandbox runs. A Computer Sandbox comes in the sizes `phron sandbox quota` lists, each with a disk included. `--disk-gib` gives it a larger one, up to 33 GiB for each vCPU and 160 GiB, never less than the included one; the GiB above the included disk are billed while it runs.
+A Sandbox of the code class has 1, 2, 4, 8 or 16 vCPUs with 2, 3 or 4 GiB of memory for each, and a disk of 2 to 40 GiB for each vCPU. It takes its template's size unless you give `--vcpus` and `--memory-gib`, and its template's disk unless you also give `--disk-gib` (a disk larger than the vCPUs allow is cut to the largest they allow). A template's disk is 4 GiB unless `template create` or `template build` names another. The whole disk is billed while the Sandbox runs. A Computer Sandbox comes in the sizes `phron sandbox quota` lists, each with a disk included. `--disk-gib` gives it a larger one, up to 33 GiB for each vCPU and 160 GiB, never less than the included one; the GiB above the included disk are billed while it runs.
 
 ```sh
 phron sandbox create builder --template <template id> --vcpus 4 --memory-gib 8 --disk-gib 40
 ```
 
-A Sandbox can use your File Systems, so that several Sandboxes work on the same files:
+A Sandbox can use your Shared File Systems, so that several Sandboxes work on the same files:
 
 ```sh
 phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared"
