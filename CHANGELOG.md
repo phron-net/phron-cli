@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0
+
+- A Sandbox can be attached to up to 4 Private Networks and reach the Servers on them: `--private-network ID` (repeat for more) on `sandbox create`, `sandbox template create` and `sandbox template build`; `--without-private-networks` on `sandbox create` attaches none, whatever the template names.
+- `sandbox private-networks ID` replaces the whole list of a running or paused Sandbox, or empties it with `--detach-all`.
+
 ## 0.30.0
 
 - `sandbox get` and `sandbox list` show when a resume that is under way was asked (`resumeStartedAt`), and on a paused Sandbox when its last resume failed (`resumeFailedAt`).

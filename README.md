@@ -149,6 +149,19 @@ phron sandbox create agent-2 --template <template id> --file-system "$FS:/shared
 phron sandbox file-systems "$ID" --file-system "$FS:/shared:ro"   # a paused Sandbox
 ```
 
+A Sandbox can be attached to up to 4 Private Networks of its Workspace and Location, and then reaches the Servers on them by their private addresses, over TCP and UDP. Up to 250 Mbit/s each way for one Sandbox, and up to 500 Mbit/s for all the Sandboxes on a network together. Several Sandboxes may have to share 250 Mbit/s. Ports 25 and 465 are closed towards a Private Network too, for TCP and UDP, whatever the policy; port 587 follows the policy. The list is replaced as a whole, on a running or paused Sandbox. After a detach, new connections are refused and open ones are closed within about 10 seconds; if Phron cannot check an open connection, it can take up to 10 minutes.
+
+To attach, replace the list, or detach:
+
+```sh
+phron sandbox create agent-3 --template <template id> --private-network "$NET"
+phron sandbox private-networks "$ID" --private-network "$NET"
+phron sandbox private-networks "$ID" --detach-all
+phron sandbox get "$ID" --output json   # the addresses a Server's own firewall must allow
+```
+
+The Sandbox's egress policy applies to the network too: under `--default deny`, allow the range with a `--rule`, such as `allow=10.0.0.0/24,5432`. A Phron API Key cannot attach a network itself, but a Sandbox it creates from a template is attached to the template's networks.
+
 A secret's value and a registry password are read from a file (`-` is standard input), never from the command line:
 
 ```sh

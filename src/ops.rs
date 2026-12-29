@@ -161,6 +161,7 @@ pub const OPS: &[Op] = &[
     op("SandboxService/SetSandboxStableName", "sandbox stable-name", &["sandbox_id", "name"]),
     op("SandboxService/SetSandboxEgressPolicy", "sandbox egress", SANDBOX),
     op("SandboxService/SetSandboxFileSystems", "sandbox file-systems", SANDBOX),
+    op("SandboxService/SetSandboxPrivateNetworks", "sandbox private-networks", SANDBOX),
     op("SandboxService/RunSandboxCommand", "sandbox run", &["sandbox_id", "command"]),
     op("SandboxService/ReadSandboxFile", "sandbox files read", &["sandbox_id", "path"]),
     op("SandboxService/WriteSandboxFiles", "sandbox files write", SANDBOX),

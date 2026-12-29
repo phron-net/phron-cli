@@ -1236,6 +1236,60 @@ async fn file_systems_are_typed_once_each() {
 }
 
 #[tokio::test]
+async fn private_networks_are_typed_once_each() {
+    let (server, api) = server().await;
+    for method in [
+        "CreateSandbox",
+        "SetSandboxPrivateNetworks",
+        "CreateSandboxTemplate",
+    ] {
+        answer(&server, &format!("SandboxService/{method}"), 200, json!({})).await;
+    }
+    for words in [
+        format!("sandbox create agent-1 --template {ID} --private-network a --private-network b"),
+        format!("sandbox private-networks {ID} --private-network a"),
+        format!("sandbox private-networks {ID} --detach-all"),
+        "sandbox template create agent --image r.example/a:1 --vcpus 1 --memory-gib 1 --private-network a"
+            .to_string(),
+    ] {
+        let args: Vec<&str> = words.split(' ').collect();
+        let (code, out) = run(&api, &args).await;
+        assert_eq!(code, 0, "{words}: {out}");
+    }
+    assert_eq!(
+        sent(&server, "CreateSandbox").await[0]["privateNetworkIds"],
+        json!(["a", "b"])
+    );
+    let set = sent(&server, "SetSandboxPrivateNetworks").await;
+    assert_eq!(set[0], json!({"sandboxId": ID, "privateNetworkIds": ["a"]}));
+    assert_eq!(set[1], json!({"sandboxId": ID, "privateNetworkIds": []}));
+    assert_eq!(
+        sent(&server, "CreateSandboxTemplate").await[0]["settings"]["privateNetworkIds"],
+        json!(["a"])
+    );
+
+    // Nothing named is not "detach everything".
+    let (code, _) = run(&api, &["sandbox", "private-networks", ID]).await;
+    assert_eq!(code, 2);
+    let (code, _) = run(
+        &api,
+        &[
+            "sandbox",
+            "create",
+            "a",
+            "--template",
+            ID,
+            "--private-network",
+            "a",
+            "--without-private-networks",
+        ],
+    )
+    .await;
+    assert_eq!(code, 2);
+    assert_eq!(sent(&server, "SetSandboxPrivateNetworks").await.len(), 2);
+}
+
+#[tokio::test]
 async fn a_sandbox_create_without_a_location_sends_none() {
     let (server, api) = server().await;
     answer(&server, "SandboxService/CreateSandbox", 200, json!({})).await;

@@ -17,6 +17,7 @@ const FORK: &str = "SandboxService/ForkSandbox";
 const TIMEOUTS: &str = "SandboxService/SetSandboxTimeouts";
 const EGRESS: &str = "SandboxService/SetSandboxEgressPolicy";
 const FILE_SYSTEMS: &str = "SandboxService/SetSandboxFileSystems";
+const PRIVATE_NETWORKS: &str = "SandboxService/SetSandboxPrivateNetworks";
 const PORT_ACCESS: &str = "SandboxService/SetSandboxPortAccess";
 const STABLE_NAME: &str = "SandboxService/SetSandboxStableName";
 const METRICS: &str = "SandboxService/GetSandboxMetrics";
@@ -94,9 +95,10 @@ pub fn required(rpc: &str, field: &str) -> bool {
 /// The request fields that have no flag of their own: [`args`] types them.
 pub fn replaced(rpc: &str) -> &'static [&'static str] {
     match rpc {
-        CREATE => &["size", "file_systems"],
+        CREATE => &["size", "file_systems", "private_network_ids"],
         EGRESS => &["policy"],
         FILE_SYSTEMS => &["file_systems"],
+        PRIVATE_NETWORKS => &["private_network_ids"],
         SECRET => &["value"],
         RUN => &["env"],
         WRITE_FILES => &["files", "archive"],
@@ -207,6 +209,16 @@ fn file_system() -> Arg {
     .action(ArgAction::Append)
 }
 
+/// One Private Network of a Sandbox, typed once for each.
+fn private_network() -> Arg {
+    flag(
+        "private-network",
+        "ID",
+        "A Private Network whose Servers the Sandbox reaches by their private addresses; repeat for more, at most 4.",
+    )
+    .action(ArgAction::Append)
+}
+
 /// What a new template takes besides its source.
 fn template_settings() -> Vec<Arg> {
     vec![
@@ -247,6 +259,7 @@ fn template_settings() -> Vec<Arg> {
             "What outgoing connections of those Sandboxes do by default; allow when left out",
         ),
         file_system(),
+        private_network(),
     ]
 }
 
@@ -273,6 +286,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             )
             .requires_all(["vcpus", "memory-gib"]),
             file_system().conflicts_with("field_without_file_systems"),
+            private_network().conflicts_with("field_without_private_networks"),
         ],
         FILE_SYSTEMS => vec![
             file_system(),
@@ -281,6 +295,14 @@ pub fn args(rpc: &str) -> Vec<Arg> {
                 .action(ArgAction::SetTrue)
                 .conflicts_with("file-system")
                 .help("Detach every File System; no file in them is deleted"),
+        ],
+        PRIVATE_NETWORKS => vec![
+            private_network(),
+            Arg::new("detach-all")
+                .long("detach-all")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("private-network")
+                .help("Detach every Private Network"),
         ],
         EGRESS => vec![
             choice(
@@ -399,6 +421,9 @@ pub fn complete(
             if let Some(list) = file_systems(args)? {
                 request.insert("fileSystems".to_string(), list);
             }
+            if let Some(list) = private_networks(args) {
+                request.insert("privateNetworkIds".to_string(), list);
+            }
         }
         // The list given replaces the whole one, so a command without one must say that it detaches.
         FILE_SYSTEMS => {
@@ -409,6 +434,18 @@ pub fn complete(
                 None => {
                     return Err(usage(
                         "give the whole new list with --file-system, or --detach-all",
+                    ));
+                }
+            };
+        }
+        PRIVATE_NETWORKS => {
+            let detach = args.get("detach-all").and_then(Value::as_bool) == Some(true);
+            match private_networks(args) {
+                Some(list) => request.insert("privateNetworkIds".to_string(), list),
+                None if detach => request.insert("privateNetworkIds".to_string(), json!([])),
+                None => {
+                    return Err(usage(
+                        "give the whole new list with --private-network, or --detach-all",
                     ));
                 }
             };
@@ -580,6 +617,12 @@ fn files(args: &Map<String, Value>) -> cli_engine::Result<Value> {
         .map(Value::Array)
 }
 
+/// Every `--private-network`, or `None` when there is none.
+fn private_networks(args: &Map<String, Value>) -> Option<Value> {
+    let ids = typed(args, "private-network");
+    (!ids.is_empty()).then(|| json!(ids))
+}
+
 /// Every `--file-system`, or `None` when there is none.
 fn file_systems(args: &Map<String, Value>) -> cli_engine::Result<Option<Value>> {
     let typed = match args.get("file-system") {
@@ -630,6 +673,9 @@ fn settings(args: &Map<String, Value>) -> cli_engine::Result<Value> {
     }
     if let Some(list) = file_systems(args)? {
         settings["fileSystems"] = list;
+    }
+    if let Some(list) = private_networks(args) {
+        settings["privateNetworkIds"] = list;
     }
     Ok(settings)
 }
