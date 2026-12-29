@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.0
+
+- A Performance Devbox can have 24 vCPUs, with 48, 72 or 96 GiB of memory.
+- The disk of a Devbox can be up to 240 GiB (it was 160), at most 33 GiB for each vCPU.
+
 ## 0.36.0
 
 - `sandbox get` shows `stoppedUnexpectedlyAt` for 7 days after a Sandbox stopped unexpectedly, and `filesAsOf` when its files are older than that stop, or `filesMayBeMissing` when some of the latest changes may be gone.
