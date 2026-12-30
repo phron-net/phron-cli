@@ -360,6 +360,14 @@ impl<'a> Types<'a> {
             .iter()
             .map(|field| {
                 let described = self.field(field, String::new());
+                // A bucket somewhere is read by its name: a replication rule says little without its two.
+                if !described.repeated
+                    && field.type_name.as_deref() == Some(".zonhoren.phron.v1.StorageBucketRef")
+                {
+                    let path = format!("{}.bucketName", described.json);
+                    let column = TableColumn::new(path, heading(&described.name));
+                    return (0, column.hide_when_empty(true).essential(true));
+                }
                 // What a row is read for: never hidden and never cut short.
                 let mut column = TableColumn::new(described.json, heading(&described.name))
                     .hide_when_empty(true)
@@ -689,6 +697,21 @@ mod tests {
         let row = list.view[0].nested.as_ref().unwrap();
         let first: Vec<&str> = row.iter().take(3).map(|c| c.field.as_str()).collect();
         assert_eq!(first, ["id", "name", "state"]);
+    }
+
+    #[test]
+    fn a_replication_rule_names_its_two_buckets() {
+        let methods = methods().unwrap();
+        let list = methods
+            .iter()
+            .find(|m| m.name == "StorageService/ListStorageReplicationRules")
+            .unwrap();
+        let row = list.view[0].nested.as_ref().unwrap();
+        let first: Vec<&str> = row.iter().take(4).map(|c| c.field.as_str()).collect();
+        assert_eq!(
+            first,
+            ["id", "source.bucketName", "destination.bucketName", "state"]
+        );
     }
 
     #[test]
