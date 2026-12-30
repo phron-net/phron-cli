@@ -2013,7 +2013,7 @@ a Server that is not the caller's.
             arg <SERVER> help="The Server, by ID or name"
         }
     }
-    cmd disk help="A Server's extra hard disks" {
+    cmd disk help="Extra hard disks of an A-MTS Server (no backup covers them)" {
         cmd add help="Adds a blank hard disk to a stopped Server; the guest sees it at the next start" {
             long_help #"""
 Adds a blank hard disk to a stopped Server; the guest sees it

@@ -194,7 +194,7 @@ pub fn group_help(path: &str) -> &'static str {
     match path {
         "server" => "Servers: create, power, resize, back up and delete",
         "server backup" => "A Server's disk backups",
-        "server disk" => "A Server's extra hard disks",
+        "server disk" => "Extra hard disks of an A-MTS Server (no backup covers them)",
         "server bmc" => "A Server's virtual BMC (Redfish)",
         "server firewall" => "A Server's firewall",
         "server mail-ports" => "Outbound mail ports",

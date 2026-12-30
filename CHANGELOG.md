@@ -3,6 +3,7 @@
 ## 0.38.0
 
 - `storage replication`: copy one bucket into another (`create`), see how far each copy has got (`list`), pause, resume or change one (`update`), and stop it (`delete`). `storage replication location create` copies every bucket of one location into another, and every bucket made there later.
+- `server disk add` and `server disk delete`, and `--extra-disk-gib` and `--disk-type` on `server create` and `server quote`: extra hard disks of A-MTS Servers. Not offered yet.
 - Built on the API's v0.196.0.
 
 ## 0.37.0
