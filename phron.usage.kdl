@@ -1785,6 +1785,11 @@ output in a file, and read the file later.
 FAILED_PRECONDITION while the Sandbox is not running. A call never resumes a
 paused Sandbox. RESOURCE_EXHAUSTED when too many commands, file calls,
 terminals and SSH connections are open at once.
+
+Do not repeat a failed call blindly: a command can change things each time
+it runs. UNKNOWN means the command may have run and its result is lost;
+check what it did first. The same holds when no answer of Phron's arrives
+at all (a broken connection or a gateway error).
 """#
         flag --cwd help="The folder the command starts in. Empty is the account's home folder." {
             arg <cwd>
@@ -2006,6 +2011,37 @@ a Server that is not the caller's.
                 arg <dry-run>
             }
             arg <SERVER> help="The Server, by ID or name"
+        }
+    }
+    cmd disk help="A Server's extra hard disks" {
+        cmd add help="Adds a blank hard disk to a stopped Server; the guest sees it at the next start" {
+            long_help #"""
+Adds a blank hard disk to a stopped Server; the guest sees it
+at the next start. Extra disks are offered only on Servers whose disks are
+hard disks (the A-MTS series). No backup covers an extra disk. It is billed
+by the GiB-hour at the Server's disk price until it is deleted, whether the
+Server runs or not. INVALID_ARGUMENT for a size outside 10 to 10240 GiB.
+FAILED_PRECONDITION on a Server of another series, when the Server is not
+stopped or already has 8 extra disks, or when disks cannot be added now.
+RESOURCE_EXHAUSTED when the Server's host has no room for it.
+"""#
+            flag --gib help="The new disk's size in GiB." {
+                arg <gib>
+            }
+            flag --request-id help="A UUID for this attempt. Left out, phron makes a new one; give your own and send it again unchanged to make a retry safe." {
+                arg <request-id>
+            }
+            arg <SERVER_ID> help=""
+        }
+        cmd delete help="Deletes an extra disk of a stopped Server and everything on it, for good" {
+            long_help #"""
+Deletes an extra disk of a stopped Server and everything on
+it, for good. Billing for it stops after the hour it is deleted in.
+FAILED_PRECONDITION when the Server is not stopped.
+"""#
+            flag --yes help="Do it without asking"
+            arg <SERVER_ID> help=""
+            arg <DISK_ID> help=""
         }
     }
     cmd firewall help="A Server's firewall" {
@@ -2230,6 +2266,14 @@ same request_id with different fields is ALREADY_EXISTS.
         }
         flag --fresh-ipv4-addresses help="Buy the new addresses (new_ipv4_addresses) fresh, as CreateIpv4Address's fresh does: each gives up the address a plain purchase would give back, and costs ListIpv4AddressesResponse.ipv4_address_switch_price once. Part of what an idempotent retry must repeat."
         flag --fresh-own-prefix help="Buy the own /64 fresh: the /64 a plain purchase would take back (the most recently released of the Organization's, which it may take back for ten days) is given up for good, and the one-time switch fee (QuoteServerResponse.own_prefix_switch_price) is billed once to the Workspace. With no /64 to take back the purchase is a plain one and costs nothing. INVALID_ARGUMENT without own_prefix. Part of what an idempotent retry must repeat."
+        flag --disk-type help="What the Server's disk is stored on. UNSPECIFIED is the series' own type; a type the series does not offer (ServerSeries.disk_types) is refused with INVALID_ARGUMENT, and no other type is used instead. A disk on hard disks is a local disk. Part of what an idempotent retry must repeat." {
+            arg <disk-type> {
+                choices nvme hdd
+            }
+        }
+        flag --extra-disk-gib help="Extra disks to create the Server with, one per entry, of this size in GiB: 10 to 10240 each, at most 8 (INVALID_ARGUMENT otherwise, problem \"extra_disk\"). They are hard disks, offered only on a series with hard disks (A-MTS); a request for any other series is refused. No backup covers them. See ServerExtraDisk. Part of what an idempotent retry must repeat." var=#true {
+            arg <extra-disk-gib>
+        }
         arg <NAME> help="The customer's name for the Server, 1 to 63 characters."
     }
     cmd delete help="Deletes a Server and its disk, and releases its IPv6 addresses, for good" {
@@ -2454,6 +2498,14 @@ edits the size.
             arg <true|false> {
                 choices "true" "false"
             }
+        }
+        flag --disk-type help="Quote the Server with this disk type (CreateServerRequest.disk_type). UNSPECIFIED is the series' own. A type the series does not offer answers the problem \"disk_type\"." {
+            arg <disk-type> {
+                choices nvme hdd
+            }
+        }
+        flag --extra-disk-gib help="The sizes in GiB of extra disks to quote the Server with (CreateServerRequest.extra_disk_gib): the price includes them and `available` says whether a host has room for them too." var=#true {
+            arg <extra-disk-gib>
         }
         flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
             arg <dry-run>
@@ -2728,7 +2780,7 @@ Roles: Admin, Developer.
             long_help #"""
 Deletes an EMPTY bucket (FAILED_PRECONDITION
 otherwise), as S3 does. FAILED_PRECONDITION too while Phron has content in
-the bucket taken down.
+the bucket taken down, or while a Replication Rule copies it or into it.
 Roles: Admin.
 """#
             flag "--workspace-id --workspace" help="The Workspace (its id) this call is about: the Workspace's own storage. Empty means the Organization's default Workspace. A Workspace of another Organization answers NOT_FOUND." {
@@ -3023,6 +3075,119 @@ Roles: Admin.
                 arg <workspace-id>
             }
             arg <KEY_ID> help="The key's id (StorageKeyItem.id, from ListStorageKeys)."
+        }
+    }
+    cmd replication help="Buckets copied into other buckets, and how far each copy has got" {
+        cmd location help="Every bucket of a location copied to another" {
+            cmd create help="Gives every bucket of the Workspace's storage in one Location a copy in another: each bucket gets a Replication Rule into a bucket of the same name there, and so does every bucket made later, within minutes" {
+                long_help #"""
+Gives every bucket of the Workspace's
+storage in one Location a copy in another: each bucket gets a Replication
+Rule into a bucket of the same name there, and so does every bucket made
+later, within minutes. The terms of CreateStorageReplicationRule hold for
+each rule. A bucket that already has 2 rules, or that is itself a copy, is
+left as it is. Storage in the destination Location is created when the
+Workspace has none there. ALREADY_EXISTS when it is on for this pair of
+Locations. NOT_FOUND when the Workspace has no storage in the source.
+Roles: Admin, Developer.
+"""#
+                flag "--workspace-id --workspace" help="The Workspace (its id). Empty means the Organization's default Workspace." {
+                    arg <workspace-id>
+                }
+                flag --replicate-deletes help="Whether each rule copies deletes (StorageReplicationRule.replicate_deletes)."
+                arg <SOURCE_LOCATION> help="Location ids; they must differ."
+                arg <DESTINATION_LOCATION> help=""
+            }
+            cmd delete help="Turns it off and removes the rules it made" {
+                long_help #"""
+Turns it off and removes the rules it
+made. Every copy stays. Idempotent. Deleting the storage of either Location
+turns it off too.
+Roles: Admin, Developer.
+"""#
+                flag "--workspace-id --workspace" help="" {
+                    arg <workspace-id>
+                }
+                arg <LOCATION_REPLICATION_ID> help=""
+            }
+        }
+        cmd list help="Lists the Workspace's Replication Rules: which bucket is copied into which, and how far the copy has got" {
+            long_help #"""
+Lists the Workspace's Replication Rules: which
+bucket is copied into which, and how far the copy has got.
+Roles: Admin, Developer, Viewer.
+"""#
+            flag "--workspace-id --workspace" help="The Workspace (its id) this call is about. Empty means the Organization's default Workspace." {
+                arg <workspace-id>
+            }
+            flag --dry-run help="Preview mutations without executing" hide=#true default="false" {
+                arg <dry-run>
+            }
+        }
+        cmd create help="Starts copying one bucket into another of the same Workspace, in another Location or the same one" {
+            long_help #"""
+Starts copying one bucket into another of the
+same Workspace, in another Location or the same one. Every object version
+written from then on is copied, and so are the objects that are already
+there. Versioning is turned on for both buckets and stays on. The copy is
+billed as stored data; copying it is free. An object that arrived by
+replication is not copied on, so two rules in opposite directions do not
+loop and rules do not chain. INVALID_ARGUMENT when source and destination
+are the same bucket. NOT_FOUND for a bucket that is not in the Workspace's
+storage. ALREADY_EXISTS for a pair that has a rule. FAILED_PRECONDITION when
+the source has 2 rules, when it was made with Object Lock and the
+destination was not, when the destination has objects of its own, or while
+Phron has content of either bucket taken down.
+Roles: Admin, Developer.
+"""#
+            flag "--workspace-id --workspace" help="The Workspace (its id) both buckets are in. Empty means the Organization's default Workspace." {
+                arg <workspace-id>
+            }
+            flag --source help="The bucket to copy. JSON with: bucketName, dedicatedHiveId, location (--schema describes them)" {
+                arg <JSON>
+            }
+            flag --destination help="The bucket to copy into. With create_destination, bucket_name is the new bucket's name as CreateStorageBucket takes it (without the prefix) and location says where it goes. The bucket must be empty, because a copied object can replace one of the same name. A bucket that already is the other half of this pair, from an earlier rule or one in the opposite direction, may hold objects. JSON with: bucketName, dedicatedHiveId, location (--schema describes them)" {
+                arg <JSON>
+            }
+            flag --create-destination help="Creates the destination bucket, with Object Lock when the source has it. In a Location where the Workspace has no storage yet, this creates the storage too, on the terms of CreateStorageBucket. A bucket of that name that exists already is used on the same terms as one you name."
+            flag --key-prefix help="At most 1024 bytes." {
+                arg <key-prefix>
+            }
+            flag --replicate-deletes help=""
+        }
+        cmd update help="Pauses or resumes a rule, or changes whether deletes are copied" {
+            long_help #"""
+Pauses or resumes a rule, or changes whether
+deletes are copied. A field left out stays as it is. What was written while a
+rule was paused is copied once it resumes.
+Roles: Admin, Developer.
+"""#
+            flag "--workspace-id --workspace" help="" {
+                arg <workspace-id>
+            }
+            flag --paused help="" {
+                arg <true|false> {
+                    choices "true" "false"
+                }
+            }
+            flag --replicate-deletes help="" {
+                arg <true|false> {
+                    choices "true" "false"
+                }
+            }
+            arg <RULE_ID> help=""
+        }
+        cmd delete help="Stops the copying for good" {
+            long_help #"""
+Stops the copying for good. Both buckets and
+everything in them stay. Idempotent. FAILED_PRECONDITION for a rule of a
+Location Replication: turn that off instead.
+Roles: Admin, Developer.
+"""#
+            flag "--workspace-id --workspace" help="" {
+                arg <workspace-id>
+            }
+            arg <RULE_ID> help=""
         }
     }
     cmd overview help="Returns the Organization's storage state, endpoint, usage, cost this month and price" {
