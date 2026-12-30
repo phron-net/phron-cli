@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.0
+
+- `storage replication`: copy one bucket into another (`create`), see how far each copy has got (`list`), pause, resume or change one (`update`), and stop it (`delete`). `storage replication location create` copies every bucket of one location into another, and every bucket made there later.
+- Built on the API's v0.196.0.
+
 ## 0.37.0
 
 - A Performance Devbox can have 24 vCPUs, with 48, 72 or 96 GiB of memory.

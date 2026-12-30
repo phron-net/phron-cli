@@ -26,6 +26,8 @@ const NETWORK_SERVER: &[&str] = &["private_network_id", "server_id"];
 const FILE_SYSTEM: &[&str] = &["file_system_id"];
 const BALANCER: &[&str] = &["load_balancer_id"];
 const KEY: &[&str] = &["key_id"];
+const RULE: &[&str] = &["rule_id"];
+const LOCATIONS: &[&str] = &["source_location", "destination_location"];
 const WORKSPACE: &[&str] = &["workspace_id"];
 const SANDBOX: &[&str] = &["sandbox_id"];
 const TEMPLATE: &[&str] = &["template_id"];
@@ -60,6 +62,8 @@ pub const OPS: &[Op] = &[
     op("ServerService/CreateServerDiskBackup", "server backup create", SERVER),
     op("ServerService/DeleteServerDiskBackup", "server backup delete", &["server_id", "disk_backup_id"]),
     op("ServerService/RestoreServerDisk", "server backup restore", &["server_id", "disk_backup_id"]),
+    op("ServerService/AddServerDisk", "server disk add", SERVER),
+    op("ServerService/DeleteServerDisk", "server disk delete", &["server_id", "disk_id"]),
     op("ServerService/AttachInstallMedia", "server media attach", &["server_id", "install_media_id"]),
     op("ServerService/DetachInstallMedia", "server media detach", &["server_id", "install_media_id"]),
     op("ServerService/EnableRescue", "server rescue enable", SERVER),
@@ -125,6 +129,12 @@ pub const OPS: &[Op] = &[
     op("StorageService/DeleteStorageBucket", "storage bucket delete", NAME),
     op("StorageService/SetStorageBucketLimit", "storage bucket set-limit", &["bucket_name"]),
     op("StorageService/ClearStorageBucketLimit", "storage bucket clear-limit", &["bucket_name"]),
+    op("StorageService/ListStorageReplicationRules", "storage replication list", NONE),
+    op("StorageService/CreateStorageReplicationRule", "storage replication create", NONE),
+    op("StorageService/UpdateStorageReplicationRule", "storage replication update", RULE),
+    op("StorageService/DeleteStorageReplicationRule", "storage replication delete", RULE),
+    op("StorageService/CreateStorageLocationReplication", "storage replication location create", LOCATIONS),
+    op("StorageService/DeleteStorageLocationReplication", "storage replication location delete", &["location_replication_id"]),
     op("StorageService/ListStorageKeys", "storage key list", NONE),
     op("StorageService/CreateStorageKey", "storage key create", NAME),
     op("StorageService/SuspendStorageKey", "storage key suspend", KEY),
@@ -184,6 +194,7 @@ pub fn group_help(path: &str) -> &'static str {
     match path {
         "server" => "Servers: create, power, resize, back up and delete",
         "server backup" => "A Server's disk backups",
+        "server disk" => "A Server's extra hard disks",
         "server bmc" => "A Server's virtual BMC (Redfish)",
         "server firewall" => "A Server's firewall",
         "server mail-ports" => "Outbound mail ports",
@@ -204,6 +215,8 @@ pub fn group_help(path: &str) -> &'static str {
         "storage hive" => "Dedicated Hives",
         "storage bucket" => "Buckets",
         "storage key" => "Access keys",
+        "storage replication" => "Buckets copied into other buckets, and how far each copy has got",
+        "storage replication location" => "Every bucket of a location copied to another",
         "workspace" => "Workspaces",
         "cost" => "What Workspaces cost",
         "audit-log" => "Who did what to your Servers and Sandboxes, and when",
