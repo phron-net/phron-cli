@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 # The descriptors of the public API, read at startup.
-buffa = "0.9"
+buffa = "0.10"
 buffa-descriptor = "0.9"
 # The bytes of a command's output in a Sandbox.
 base64 = "0.22"
