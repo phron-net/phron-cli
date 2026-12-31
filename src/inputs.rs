@@ -25,6 +25,8 @@ const METRICS: &str = "SandboxService/GetSandboxMetrics";
 const RUN: &str = "SandboxService/RunSandboxCommand";
 const WRITE_FILES: &str = "SandboxService/WriteSandboxFiles";
 const SECRET: &str = "SandboxService/CreateWorkspaceSecret";
+const RULE_CREATE: &str = "StorageService/CreateStorageReplicationRule";
+const RULE_UPDATE: &str = "StorageService/UpdateStorageReplicationRule";
 const TEMPLATE_CREATE: &str = "SandboxService/CreateSandboxTemplate";
 const TEMPLATE_BUILD: &str = "SandboxService/BuildSandboxTemplate";
 const TEMPLATE_PUBLISH: &str = "SandboxService/PublishSandboxTemplateVersion";
@@ -104,6 +106,7 @@ pub fn replaced(rpc: &str) -> &'static [&'static str] {
         FILE_SYSTEMS => &["file_systems"],
         PRIVATE_NETWORKS => &["private_network_ids"],
         SECRET => &["value"],
+        RULE_UPDATE => &["external_key"],
         RUN => &["env"],
         WRITE_FILES => &["files", "archive"],
         TEMPLATE_CREATE => &["settings", "image", "archive", "repository"],
@@ -267,6 +270,24 @@ fn template_settings() -> Vec<Arg> {
     ]
 }
 
+/// The key of a bucket at another provider. The secret comes from a file, as every secret does.
+fn external_key() -> [Arg; 2] {
+    [
+        flag(
+            "external-access-key-id",
+            "ID",
+            "The other provider's access key id, for a destination with external",
+        )
+        .requires("external-secret-access-key-file"),
+        flag(
+            "external-secret-access-key-file",
+            "PATH",
+            "A file holding that key's secret; - reads standard input",
+        )
+        .requires("external-access-key-id"),
+    ]
+}
+
 /// The arguments of `rpc` that are not request fields.
 pub fn args(rpc: &str) -> Vec<Arg> {
     match rpc {
@@ -338,6 +359,7 @@ pub fn args(rpc: &str) -> Vec<Arg> {
             )
             .conflicts_with_all(["field_start", "field_end"]),
         ],
+        RULE_CREATE | RULE_UPDATE => external_key().into(),
         SECRET => vec![
             flag(
                 "value-file",
@@ -527,6 +549,37 @@ pub fn complete(
                 request.insert("end".to_string(), Value::String(end));
             }
         }
+        RULE_CREATE => {
+            let key = typed_external_key(args)?;
+            match request
+                .get_mut("destination")
+                .and_then(|to| to.get_mut("external"))
+                .and_then(Value::as_object_mut)
+            {
+                Some(external) => {
+                    if external.contains_key("key") {
+                        return Err(usage(
+                            "leave key out of --destination: give --external-access-key-id and --external-secret-access-key-file, so that the secret is not on the command line".to_string(),
+                        ));
+                    }
+                    let key = key.ok_or_else(|| {
+                        usage("a destination with external needs --external-access-key-id and --external-secret-access-key-file".to_string())
+                    })?;
+                    external.insert("key".to_string(), key);
+                }
+                None if key.is_some() => {
+                    return Err(usage(
+                        "--external-access-key-id is for a --destination with external".to_string(),
+                    ));
+                }
+                None => {}
+            }
+        }
+        RULE_UPDATE => {
+            if let Some(key) = typed_external_key(args)? {
+                request.insert("externalKey".to_string(), key);
+            }
+        }
         SECRET => {
             let path = given(args, "value-file").unwrap_or_default();
             request.insert("value".to_string(), Value::String(secret_file(path)?));
@@ -576,6 +629,18 @@ pub fn complete(
     Ok(())
 }
 
+fn typed_external_key(args: &Map<String, Value>) -> cli_engine::Result<Option<Value>> {
+    let (Some(id), Some(path)) = (
+        given(args, "external-access-key-id"),
+        given(args, "external-secret-access-key-file"),
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(
+        json!({ "accessKeyId": id, "secretAccessKey": secret_file(path)? }),
+    ))
+}
+
 /// Takes the secrets out of a request that is to be printed (`--dry-run`).
 pub fn redact(request: &mut Map<String, Value>) {
     if let Some(value) = request.get_mut("value") {
@@ -586,6 +651,18 @@ pub fn redact(request: &mut Map<String, Value>) {
         .and_then(|image| image.pointer_mut("/credentials/password"))
     {
         *password = json!("<from --registry-password-file>");
+    }
+    for pointer in [
+        "/destination/external/key/secretAccessKey",
+        "/externalKey/secretAccessKey",
+    ] {
+        let (field, rest) = pointer[1..].split_once('/').unwrap_or_default();
+        if let Some(secret) = request
+            .get_mut(field)
+            .and_then(|value| value.pointer_mut(&format!("/{rest}")))
+        {
+            *secret = json!("<from --external-secret-access-key-file>");
+        }
     }
 }
 
@@ -889,6 +966,57 @@ mod tests {
         for bad in ["", "images", "images/", "/app.tar"] {
             assert!(archive_source(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_key_of_another_provider_comes_from_a_file_and_is_not_printed() {
+        let path = std::env::temp_dir().join(format!("phron-external-key-{}", std::process::id()));
+        std::fs::write(&path, "s3cr3t\n").unwrap();
+        let typed: Map<String, Value> = [
+            ("external-access-key-id".to_string(), json!("AKID")),
+            (
+                "external-secret-access-key-file".to_string(),
+                json!(path.to_str().unwrap()),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let request = |destination: Value| {
+            let mut request = Map::new();
+            request.insert("destination".to_string(), destination);
+            request
+        };
+
+        let mut outside = request(json!({"bucketName": "b", "external": {"region": "r"}}));
+        complete(RULE_CREATE, &typed, &mut outside).unwrap();
+        assert_eq!(
+            outside["destination"]["external"]["key"],
+            json!({"accessKeyId": "AKID", "secretAccessKey": "s3cr3t"})
+        );
+        redact(&mut outside);
+        assert!(!serde_json::to_string(&outside).unwrap().contains("s3cr3t"));
+
+        let mut resumed = Map::new();
+        complete(RULE_UPDATE, &typed, &mut resumed).unwrap();
+        redact(&mut resumed);
+        assert_eq!(resumed["externalKey"]["accessKeyId"], "AKID");
+        assert!(!serde_json::to_string(&resumed).unwrap().contains("s3cr3t"));
+
+        // Typed inline, without a key, or for a bucket of Phron's: refused.
+        let inline = json!({"external": {"key": {"secretAccessKey": "typed"}}});
+        assert!(complete(RULE_CREATE, &typed, &mut request(inline)).is_err());
+        let none = Map::new();
+        assert!(complete(RULE_CREATE, &none, &mut request(json!({"external": {}}))).is_err());
+        assert!(
+            complete(
+                RULE_CREATE,
+                &typed,
+                &mut request(json!({"bucketName": "b"}))
+            )
+            .is_err()
+        );
+        assert!(complete(RULE_CREATE, &none, &mut request(json!({"bucketName": "b"}))).is_ok());
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

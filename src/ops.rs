@@ -216,7 +216,9 @@ pub fn group_help(path: &str) -> &'static str {
         "storage bucket" => "Buckets",
         "storage key" => "Access keys",
         "storage replication" => "Buckets copied into other buckets, and how far each copy has got",
-        "storage replication location" => "Every bucket of a location copied to another",
+        "storage replication location" => {
+            "Every bucket of a location or dedicated storage copied to another"
+        }
         "workspace" => "Workspaces",
         "cost" => "What Workspaces cost",
         "audit-log" => "Who did what to your Servers and Sandboxes, and when",

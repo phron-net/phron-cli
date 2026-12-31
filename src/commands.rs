@@ -191,6 +191,10 @@ fn command(api: Api, method: Arc<Method>, op: Op, leaf: &str) -> RuntimeCommandS
             if field.name == "reverse_dns" {
                 given = given.required(false).value_name("NAME");
             }
+            // A dedicated storage is named by a flag instead of a location; the API asks for one of the two.
+            if op.rpc == "StorageService/CreateStorageLocationReplication" {
+                given = given.required(false);
+            }
             spec = spec.with_arg(given);
         }
     }

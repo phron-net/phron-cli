@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.0
+
+- `storage replication location create` works with dedicated storage: `--source-dedicated-hive-id` copies every bucket of a dedicated storage and `--destination-dedicated-hive-id` copies into one, in place of the location argument. With a dedicated source and a location as destination: `storage replication location create "" hel1 --source-dedicated-hive-id <id>`.
+- Copies to a bucket at another S3 provider: `storage replication create` takes `--external-access-key-id` and `--external-secret-access-key-file` beside a `--destination` with `external`, and `storage replication update` takes the same two to give a rule a new key (they replace `--external-key`). The secret is read from a file and is never on the command line.
+- Built on the API's v0.201.0.
+
 ## 0.38.0
 
 - `storage replication`: copy one bucket into another (`create`), see how far each copy has got (`list`), pause, resume or change one (`update`), and stop it (`delete`). `storage replication location create` copies every bucket of one location into another, and every bucket made there later.

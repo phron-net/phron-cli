@@ -706,7 +706,8 @@ mod tests {
             .iter()
             .find(|m| m.name == "StorageService/ListStorageReplicationRules")
             .unwrap();
-        let row = list.view[0].nested.as_ref().unwrap();
+        let rules = list.view.iter().find(|c| c.field == "rules").unwrap();
+        let row = rules.nested.as_ref().unwrap();
         let first: Vec<&str> = row.iter().take(4).map(|c| c.field.as_str()).collect();
         assert_eq!(
             first,
