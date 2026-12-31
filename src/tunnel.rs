@@ -189,7 +189,7 @@ fn unread_proxy(endpoint: &http::Uri, secure: bool) -> Option<String> {
     let first = |names: [&str; 2]| names.iter().find_map(|name| std::env::var(name).ok());
     let value = first(names).filter(|value| !value.is_empty())?;
     let applies = |proxy: &str, excluded: String| {
-        let matcher = Matcher::builder().all(proxy).no(excluded).build();
+        let matcher = Matcher::builder().all(proxy).no(excluded).build_lossy();
         matcher.intercept(endpoint).is_some()
     };
     let excluded = first(["NO_PROXY", "no_proxy"]).unwrap_or_default();
