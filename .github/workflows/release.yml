@@ -53,7 +53,7 @@ jobs:
         id: version
         shell: bash
         run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/upload-rust-binary-action@v1.30.2
+      - uses: taiki-e/upload-rust-binary-action@v1.31.0
         with:
           bin: phron
           target: ${{ matrix.target }}
@@ -64,7 +64,7 @@ jobs:
           include: LICENSE,README.md
           locked: true
           dry-run: ${{ !startsWith(github.ref, 'refs/tags/') }}
-      - uses: taiki-e/upload-rust-binary-action@v1.30.2
+      - uses: taiki-e/upload-rust-binary-action@v1.31.0
         if: matrix.also_target
         with:
           bin: phron
