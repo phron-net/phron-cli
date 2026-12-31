@@ -179,12 +179,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "buffa-descriptor"
-version = "0.9.2"
+name = "buffa"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b7dd79a6898e70dac8adae959c8ad2cae51ed96397935c91c996280cedcb55e"
+checksum = "b51dccc1a176916a7ae01ba0269c4684ea6c70bc741225d5d83f59f4452ac55e"
 dependencies = [
- "buffa",
+ "bytes",
+ "foldhash",
+ "hashbrown 0.15.5",
+ "once_cell",
+ "rustversion",
+ "serde",
+ "serde_json",
+ "smoothutf8",
+ "thiserror",
+]
+
+[[package]]
+name = "buffa-descriptor"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4d81ab0de5ce04602e8e11e965a7ad8b1cfc7a59047ef2016b7fe4835931bc"
+dependencies = [
+ "buffa 0.10.0",
  "rustversion",
  "serde",
  "serde_json",
@@ -688,7 +705,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1577,7 +1594,7 @@ name = "phron"
 version = "0.38.0"
 dependencies = [
  "base64 0.22.1",
- "buffa",
+ "buffa 0.9.2",
  "buffa-descriptor",
  "clap",
  "clap_usage",
@@ -1683,7 +1700,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1929,7 +1946,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2368,7 +2385,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

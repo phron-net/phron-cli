@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 # The descriptors of the public API, read at startup.
 buffa = "0.9"
-buffa-descriptor = "0.9"
+buffa-descriptor = "0.10"
 # The bytes of a command's output in a Sandbox.
 base64 = "0.22"
 clap = { version = "4.5", features = ["std", "string"] }
