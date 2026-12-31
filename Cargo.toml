@@ -12,7 +12,7 @@ publish = false
 buffa = "0.9"
 buffa-descriptor = "0.9"
 # The bytes of a command's output in a Sandbox.
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4.5", features = ["std", "string"] }
 # Command framework on clap: JSON when piped, --schema, search, --dry-run, read/mutate/destructive tiers.
 cli-engine = "0.10.10"
