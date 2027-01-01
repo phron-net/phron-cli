@@ -73,6 +73,14 @@ phron workspace limits <workspace id> --max-servers 10
 
 A Server is named by its ID or by its name in your Organization. An IPv4 Address is named by its ID or the address itself.
 
+**Extra disks.** An A-MTS Server takes up to 8 extra hard disks: `--extra-disk-gib` on `server create`, or `server disk add` and `server disk delete` while the Server is stopped. No backup covers them, and `delete` destroys the disk's data. [Sizes and billing](https://phron.net/docs/servers/extra-disks/).
+
+```sh
+phron server stop web
+phron server disk add web --gib 500
+phron server disk delete web <disk id>
+```
+
 ## Scripts and agents
 
 **Output.** In a terminal the result is printed to be read. Anywhere else, or with `--output json`, it is JSON: `{"data": …}` holds what the API answered, and a refusal is `{"error": {"code": …, "message": …}}` on standard error. In a terminal a state or another choice reads as a word (`active`); JSON keeps the API's name (`WORKSPACE_STATE_ACTIVE`).
