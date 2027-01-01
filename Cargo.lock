@@ -310,9 +310,9 @@ dependencies = [
 
 [[package]]
 name = "cli-engine"
-version = "0.10.10"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50e82b85992b078d658e2f2c6d18642f1b3a43a0f3c017705ee52542915efc58"
+checksum = "8740e790a5e9d68eeac17a954d7b11b9a04e31d15f58661586c25cae320cec73"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -342,9 +342,9 @@ dependencies = [
 
 [[package]]
 name = "cli-engine-macros"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb2e642cc4e1aa5a6ba1ad3f52de13bf1895ee7807384a272e1bb2dcee77e6b8"
+checksum = "36f43ff9b98ab3f1c5d2c4fbe375e4c6529d0a2b27e0cdbf31f8b239c95de9e5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -688,7 +688,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1683,7 +1683,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1929,7 +1929,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2368,7 +2368,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
