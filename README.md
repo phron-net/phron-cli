@@ -182,6 +182,12 @@ phron sandbox private-network-ports "$ID" "$NET" --close-all
 phron sandbox timeouts "$ID" --wake-on-private-network-connection false --yes
 ```
 
+A request to a preview URL or the stable name of a paused Sandbox wakes it. To turn that off and keep the addresses:
+
+```sh
+phron sandbox timeouts "$ID" --wake-on-request false --yes
+```
+
 Anything on the network, other Sandboxes included, can connect to those ports without a token, so protect the app with a password. The app must listen on IPv4 or on all addresses, and does not see the caller's address. A connection wakes a paused Sandbox unless you turn that off, and a running Sandbox is billed, so a health check keeps it running. Ports 25, 80, 465 and 49983 cannot be accepted: port 80 belongs to the Sandbox itself, so serve an app that would use it on another port, such as 8080. There is no charge for accepting connections.
 
 The Sandbox's egress policy applies to the network too: under `--default deny`, allow the range with a `--rule`, such as `allow=10.0.0.0/24,5432`. A Phron API Key cannot attach a network itself, but a Sandbox it creates from a template is attached to the template's networks.

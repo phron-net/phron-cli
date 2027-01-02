@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.40.0
+
+- `sandbox create` and `sandbox timeouts` take `--wake-on-request true|false`: whether a request to a preview URL or the stable name of a paused Sandbox wakes it (on by default). While it is off the addresses stay as they are, and answer again once you resume the Sandbox.
+- Built on the API's v0.202.0.
+
 ## 0.39.0
 
 - `storage replication location create` works with dedicated storage: `--source-dedicated-hive-id` copies every bucket of a dedicated storage and `--destination-dedicated-hive-id` copies into one, in place of the location argument. With a dedicated source and a location as destination: `storage replication location create "" hel1 --source-dedicated-hive-id <id>`.

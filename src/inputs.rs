@@ -504,10 +504,11 @@ pub fn complete(
                 "maxLifetimeSeconds",
                 "pausedRetentionSeconds",
                 "wakeOnPrivateNetworkConnection",
+                "wakeOnRequest",
             ];
             if !timeouts.iter().any(|field| request.contains_key(*field)) {
                 return Err(usage(
-                    "give --idle-timeout, --max-lifetime, --paused-retention, --wake-on-private-network-connection or a combination",
+                    "give --idle-timeout, --max-lifetime, --paused-retention, --wake-on-request, --wake-on-private-network-connection or a combination",
                 ));
             }
         }

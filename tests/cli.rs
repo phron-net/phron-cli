@@ -1304,6 +1304,7 @@ async fn accepted_ports_are_replaced_as_a_whole_and_the_wake_switch_is_a_timeout
         format!("sandbox private-network-ports {ID} net --port 5432 --port 8000"),
         format!("sandbox private-network-ports {ID} net --close-all"),
         format!("sandbox timeouts {ID} --wake-on-private-network-connection false --yes"),
+        format!("sandbox timeouts {ID} --wake-on-request false --yes"),
     ] {
         let args: Vec<&str> = words.split(' ').collect();
         let (code, out) = run(&api, &args).await;
@@ -1318,9 +1319,11 @@ async fn accepted_ports_are_replaced_as_a_whole_and_the_wake_switch_is_a_timeout
         set[1],
         json!({"sandboxId": ID, "privateNetworkId": "net", "ports": []})
     );
+    let timeouts = sent(&server, "SetSandboxTimeouts").await;
+    assert_eq!(timeouts[0]["wakeOnPrivateNetworkConnection"], false);
     assert_eq!(
-        sent(&server, "SetSandboxTimeouts").await[0]["wakeOnPrivateNetworkConnection"],
-        false
+        timeouts[1],
+        json!({"sandboxId": ID, "wakeOnRequest": false})
     );
 
     // Nothing named is not "close everything".
